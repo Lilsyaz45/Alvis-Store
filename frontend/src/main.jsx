@@ -1,0 +1,54 @@
+import { StrictMode } from 'react'
+import { createRoot } from 'react-dom/client'
+import { BrowserRouter, Routes, Route } from 'react-router-dom'
+import './index.css'
+import App from './App.jsx'
+import { LoginPage } from './admin/pages/LoginPage'
+import { DashboardPage } from './admin/pages/DashboardPage'
+import { OrdersPage } from './admin/pages/OrdersPage'
+import { StockPage } from './admin/pages/StockPage'
+import { AnalyticsPage } from './admin/pages/AnalyticsPage'
+import { AdminLayout } from './admin/components/AdminLayout'
+import { ProtectedRoute } from './admin/components/ProtectedRoute'
+import { ThemeProvider } from './admin/context/ThemeContext'
+
+createRoot(document.getElementById('root')).render(
+  <StrictMode>
+    <ThemeProvider>
+      <BrowserRouter>
+        <Routes>
+          <Route path="/" element={<App />} />
+          <Route path="/admin/login" element={<LoginPage />} />
+          <Route path="/admin/dashboard" element={
+            <ProtectedRoute>
+              <AdminLayout>
+                <DashboardPage />
+              </AdminLayout>
+            </ProtectedRoute>
+          } />
+          <Route path="/admin/orders" element={
+            <ProtectedRoute>
+              <AdminLayout>
+                <OrdersPage />
+              </AdminLayout>
+            </ProtectedRoute>
+          } />
+          <Route path="/admin/stock" element={
+            <ProtectedRoute>
+              <AdminLayout>
+                <StockPage />
+              </AdminLayout>
+            </ProtectedRoute>
+          } />
+          <Route path="/admin/analytics" element={
+            <ProtectedRoute>
+              <AdminLayout>
+                <AnalyticsPage />
+              </AdminLayout>
+            </ProtectedRoute>
+          } />
+        </Routes>
+      </BrowserRouter>
+    </ThemeProvider>
+  </StrictMode>,
+)
