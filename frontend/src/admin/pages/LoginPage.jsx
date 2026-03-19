@@ -3,7 +3,6 @@ import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../hooks/useAuth'
 import { Button } from '../components/core/Button'
 import { Input } from '../components/core/Input'
-import { Card } from '../components/core/Card'
 
 export function LoginPage() {
   const [username, setUsername] = useState('')
@@ -23,22 +22,22 @@ export function LoginPage() {
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-primary-blue to-primary-blue-dark flex items-center justify-center p-4">
-      <Card className="w-full max-w-md" variant="elevated">
+    <div className="min-h-screen bg-gray-50 flex items-center justify-center p-4">
+      <div className="w-full max-w-md bg-white rounded-lg border border-gray-200 p-8 shadow-sm">
         <div className="text-center mb-8">
-          <h1 className="text-3xl font-bold text-gray-900 dark:text-white mb-2">Admin Portal</h1>
-          <p className="text-gray-600 dark:text-gray-400">Sign in to manage your store</p>
+          <h1 className="text-3xl font-bold text-gray-900 mb-2">Admin Portal</h1>
+          <p className="text-gray-600">Sign in to manage your store</p>
         </div>
         
         {error && (
-          <div className="mb-6 p-4 bg-primary-red-light border border-primary-red rounded-input">
-            <p className="text-primary-red text-sm font-medium">{error}</p>
+          <div className="mb-6 p-4 bg-red-50 border border-red-200 rounded-lg">
+            <p className="text-red-800 text-sm font-medium">{error}</p>
           </div>
         )}
 
         <form onSubmit={handleSubmit} className="space-y-5">
           <div>
-            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+            <label className="block text-sm font-medium text-gray-700 mb-2">
               Username
             </label>
             <Input
@@ -51,7 +50,7 @@ export function LoginPage() {
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+            <label className="block text-sm font-medium text-gray-700 mb-2">
               Password
             </label>
             <Input
@@ -66,19 +65,19 @@ export function LoginPage() {
           <Button
             type="submit"
             loading={loading}
-            className="w-full bg-black hover:bg-gray-800 text-white"
+            className="w-full bg-black hover:bg-gray-800 text-white mt-6"
             size="large"
           >
             {loading ? 'Signing in...' : 'Sign In'}
           </Button>
         </form>
 
-        <div className="mt-6 pt-6 border-t border-gray-200 dark:border-gray-700">
-          <p className="text-xs text-gray-500 dark:text-gray-400 text-center">
+        <div className="mt-6 pt-6 border-t border-gray-200">
+          <p className="text-xs text-gray-500 text-center">
             Demo credentials: <span className="font-mono">admin / admin123</span>
           </p>
         </div>
-      </Card>
+      </div>
     </div>
   )
 }

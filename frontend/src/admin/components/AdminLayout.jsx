@@ -1,13 +1,10 @@
 import { useState } from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
 import { useAuth } from '../hooks/useAuth'
-import { useTheme } from '../context/ThemeContext'
-import { Button } from './core/Button'
 
 export function AdminLayout({ children }) {
   const [sidebarOpen, setSidebarOpen] = useState(true)
   const { admin, logout } = useAuth()
-  const { theme, toggleTheme } = useTheme()
   const navigate = useNavigate()
   const location = useLocation()
 
@@ -24,81 +21,82 @@ export function AdminLayout({ children }) {
   ]
 
   return (
-    <div className="flex h-screen bg-gray-50 dark:bg-gray-900">
+    <div className="flex h-screen bg-gray-50">
       {/* Sidebar */}
-      <div className={`${sidebarOpen ? 'w-64' : 'w-20'} bg-white dark:bg-gray-800 border-r border-gray-200 dark:border-gray-700 transition-all duration-300 flex flex-col`}>
-        <div className="p-6 border-b border-gray-200 dark:border-gray-700">
-          <h1 className={`font-bold text-primary-blue ${sidebarOpen ? 'text-2xl' : 'text-xs text-center'}`}>
-            {sidebarOpen ? 'ALVIS' : 'A'}
-          </h1>
-          {sidebarOpen && (
-            <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">Admin Portal</p>
-          )}
+      <aside className={`${sidebarOpen ? 'w-64' : 'w-20'} bg-white border-r border-gray-200 transition-all duration-300 flex flex-col shadow-sm`}>
+        {/* Logo */}
+        <div className="h-16 flex items-center justify-center border-b border-gray-200">
+          <div className="text-center">
+            <h1 className="text-2xl font-bold text-gray-900">
+              {sidebarOpen ? 'ALVIS' : 'A'}
+            </h1>
+            {sidebarOpen && <p className="text-xs text-gray-500 mt-0.5">Admin</p>}
+          </div>
         </div>
 
-        <nav className="flex-1 p-4 space-y-1">
+        {/* Navigation */}
+        <nav className="flex-1 px-3 py-6 space-y-2 overflow-y-auto">
           {navItems.map(item => {
             const isActive = location.pathname === item.path
             return (
               <button
                 key={item.path}
                 onClick={() => navigate(item.path)}
-                className={`w-full text-left px-4 py-3 rounded-lg transition-all flex items-center gap-3 ${
-                  isActive 
-                    ? 'bg-primary-blue text-white shadow-md' 
-                    : 'text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700'
+                className={`w-full flex items-center gap-3 px-4 py-3 rounded-lg transition-all duration-200 ${
+                  isActive
+                    ? 'bg-gray-900 text-white'
+                    : 'text-gray-700 hover:bg-gray-100'
                 }`}
+                title={!sidebarOpen ? item.label : ''}
               >
-                <span className="text-xl">{item.icon}</span>
-                {sidebarOpen && <span className="font-medium">{item.label}</span>}
+                <span className="text-lg flex-shrink-0">{item.icon}</span>
+                {sidebarOpen && <span className="font-medium text-sm">{item.label}</span>}
               </button>
             )
           })}
         </nav>
 
-        <div className="p-4 border-t border-gray-200 dark:border-gray-700 space-y-3">
+        {/* User Section */}
+        <div className="border-t border-gray-200 p-3 space-y-3">
           {sidebarOpen && (
-            <div className="px-2">
-              <p className="text-sm font-medium text-gray-900 dark:text-white">{admin?.username}</p>
-              <p className="text-xs text-gray-500 dark:text-gray-400">{admin?.email || 'Administrator'}</p>
+            <div className="px-2 py-2">
+              <p className="text-sm font-medium text-gray-900 truncate">{admin?.username}</p>
+              <p className="text-xs text-gray-500 truncate">Administrator</p>
             </div>
           )}
-          <Button
+          <button
             onClick={handleLogout}
-            variant="danger"
-            size="small"
-            className="w-full"
+            className="w-full flex items-center justify-center gap-2 px-4 py-2 text-sm font-medium text-white bg-black hover:bg-gray-800 rounded-lg transition-colors"
           >
-            {sidebarOpen ? 'Logout' : '🚪'}
-          </Button>
+            {sidebarOpen && 'Logout'}
+          </button>
         </div>
-      </div>
+      </aside>
 
       {/* Main Content */}
       <div className="flex-1 flex flex-col overflow-hidden">
-        <header className="bg-white dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700 px-6 py-4 flex items-center justify-between">
+        {/* Header */}
+        <header className="h-16 bg-white border-b border-gray-200 flex items-center justify-between px-6 shadow-sm">
           <button
             onClick={() => setSidebarOpen(!sidebarOpen)}
-            className="text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white transition-colors p-2 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700"
+            className="p-2 hover:bg-gray-100 rounded-lg transition-colors"
+            aria-label="Toggle sidebar"
           >
-            <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <svg className="w-6 h-6 text-gray-700" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" />
             </svg>
           </button>
-          
-          <div className="flex items-center gap-4">
-            <button
-              onClick={toggleTheme}
-              className="p-2 rounded-lg text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors"
-              aria-label="Toggle theme"
-            >
-              {theme === 'light' ? '🌙' : '☀️'}
-            </button>
-          </div>
+
+          <div className="text-gray-700 font-medium">Admin Dashboard</div>
+
+          <div className="w-6"></div>
         </header>
 
-        <main className="flex-1 overflow-auto p-6 bg-gray-50 dark:bg-gray-900">
-          {children}
+        {/* Content */}
+        <main className="flex-1 overflow-auto">
+          <div className="p-8 max-w-7xl mx-auto">
+            {children}
+          </div>
         </main>
       </div>
     </div>
