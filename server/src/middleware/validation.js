@@ -35,8 +35,8 @@ export const schemas = {
     // Customer info (required)
     customerName: Joi.string().min(2).max(100).required(),
     customerEmail: Joi.string().email().required(),
-    customerPhone: Joi.string().min(8).max(20).allow('').optional(), // Made optional for guest checkout
-    customerAddress: Joi.string().max(500).optional(),
+    customerPhone: Joi.string().min(8).max(20).required(),
+    customerAddress: Joi.string().min(1).max(500).required(),
     type: Joi.string().valid('pre-order', 'order').required()
   }).or('productId', 'items'), // At least one of productId or items must be present
   

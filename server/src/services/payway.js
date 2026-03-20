@@ -50,9 +50,29 @@ export async function generateQR(orderData) {
     timeout: 15000
   })
   
+  console.log('✅ PayWay QR generated successfully')
+  
   return {
     qrImage: response.data.qrImage,
     qrString: response.data.qrString,
     tranId: orderData.orderId
+  }
+}
+
+export async function generateQRWithErrorHandling(orderData) {
+  try {
+    return await generateQR(orderData)
+  } catch (error) {
+    console.error('❌ PayWay QR generation failed:')
+    console.error('Status:', error.response?.status)
+    console.error('Data:', error.response?.data)
+    console.error('Order data:', {
+      orderId: orderData.orderId,
+      amount: orderData.amount,
+      customerName: orderData.customerName,
+      customerEmail: orderData.customerEmail,
+      customerPhone: orderData.customerPhone
+    })
+    throw error
   }
 }

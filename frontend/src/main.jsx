@@ -11,47 +11,44 @@ import { AnalyticsPage } from './admin/pages/AnalyticsPage'
 import { AdminLayout } from './admin/components/AdminLayout'
 import { ProtectedRoute } from './admin/components/ProtectedRoute'
 import { ThemeProvider } from './admin/context/ThemeContext'
-import { CustomerProvider } from './customer/CustomerContext'
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>
     <ThemeProvider>
-      <CustomerProvider>
-        <BrowserRouter>
-          <Routes>
-            <Route path="/" element={<App />} />
-            <Route path="/admin/login" element={<LoginPage />} />
-            <Route path="/admin/dashboard" element={
-              <ProtectedRoute>
-                <AdminLayout>
-                  <DashboardPage />
-                </AdminLayout>
-              </ProtectedRoute>
-            } />
-            <Route path="/admin/orders" element={
-              <ProtectedRoute>
-                <AdminLayout>
-                  <OrdersPage />
-                </AdminLayout>
-              </ProtectedRoute>
-            } />
-            <Route path="/admin/stock" element={
-              <ProtectedRoute>
-                <AdminLayout>
-                  <StockPage />
-                </AdminLayout>
-              </ProtectedRoute>
-            } />
-            <Route path="/admin/analytics" element={
-              <ProtectedRoute>
-                <AdminLayout>
-                  <AnalyticsPage />
-                </AdminLayout>
-              </ProtectedRoute>
-            } />
-          </Routes>
-        </BrowserRouter>
-      </CustomerProvider>
+      <BrowserRouter>
+        <Routes>
+          <Route path="/" element={<App />} />
+          <Route path="/admin/login" element={<LoginPage />} />
+          <Route path="/admin/dashboard" element={
+            <ProtectedRoute>
+              <AdminLayout>
+                <DashboardPage />
+              </AdminLayout>
+            </ProtectedRoute>
+          } />
+          <Route path="/admin/orders" element={
+            <ProtectedRoute>
+              <AdminLayout>
+                <OrdersPage />
+              </AdminLayout>
+            </ProtectedRoute>
+          } />
+          <Route path="/admin/stock" element={
+            <ProtectedRoute>
+              <AdminLayout>
+                <StockPage />
+              </AdminLayout>
+            </ProtectedRoute>
+          } />
+          <Route path="/admin/analytics" element={
+            <ProtectedRoute>
+              <AdminLayout>
+                <AnalyticsPage />
+              </AdminLayout>
+            </ProtectedRoute>
+          } />
+        </Routes>
+      </BrowserRouter>
     </ThemeProvider>
   </StrictMode>,
 )

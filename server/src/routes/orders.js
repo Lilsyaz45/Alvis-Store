@@ -2,7 +2,7 @@ import express from 'express'
 import db from '../config/database.js'
 import { Order } from '../models/Order.js'
 import { Product } from '../models/Product.js'
-import { generateQR } from '../services/payway.js'
+import { generateQR, generateQRWithErrorHandling } from '../services/payway.js'
 import { validate, schemas } from '../middleware/validation.js'
 
 const router = express.Router()
@@ -62,7 +62,8 @@ router.post('/', validate(schemas.createOrder), async (req, res) => {
     }
 
     // Create order with transaction to ensure atomicity
-    const orderId = `ALVIS-${Date.now()}`
+    // Add random suffix to ensure uniqueness even with rapid requests
+    const orderId = `ALVIS-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`
     let orderDbId = null
 
     const createOrderTransaction = db.transaction(() => {
@@ -107,7 +108,7 @@ router.post('/', validate(schemas.createOrder), async (req, res) => {
     }
 
     // Generate QR code for payment
-    const qrData = await generateQR({
+    const qrData = await generateQRWithErrorHandling({
       orderId,
       amount: totalAmount,
       customerName,
