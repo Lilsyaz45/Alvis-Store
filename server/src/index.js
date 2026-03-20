@@ -7,6 +7,9 @@ import ordersRouter from './routes/orders.js'
 import paymentRouter from './routes/payment.js'
 import authRouter from './routes/auth.js'
 import adminRouter from './routes/admin.js'
+import customerAuthRouter from './routes/customer-auth.js'
+import customerRouter from './routes/customer.js'
+import cartRouter from './routes/cart.js'
 import { errorHandler } from './middleware/errorHandler.js'
 
 dotenv.config()
@@ -44,6 +47,9 @@ app.use('/api/orders', ordersRouter)
 app.use('/api/payment', paymentRouter)
 app.use('/api/auth', authRouter)
 app.use('/api/admin', adminRouter)
+app.use('/api/customer/auth', customerAuthRouter)
+app.use('/api/customers', customerRouter)
+app.use('/api/cart', cartRouter)
 
 app.use(errorHandler)
 

@@ -13,40 +13,47 @@ router.post('/callback', async (req, res) => {
   
   if (status === '0') {
     try {
-      const order = Order.getByOrderId(tran_id)
+      const orderResult = Order.getByOrderId(tran_id)
       
-      if (!order) {
+      if (!orderResult) {
         console.error('❌ Order not found:', tran_id)
         return res.json({ ok: false, error: 'Order not found' })
       }
 
+      // Handle both single order and array of orders
+      const orderList = Array.isArray(orderResult) ? orderResult : [orderResult]
+      const firstOrder = orderList[0]
+
       Order.updatePaymentStatus(tran_id, 'paid', tran_id)
+      Order.updateStatus(tran_id, 'confirmed')
       
-      const success = Product.updateStock(order.product_id, order.size, order.quantity)
-      if (success) {
-        Order.updateStatus(tran_id, 'confirmed')
-        console.log(`✅ Stock updated: Size ${order.size} decreased by ${order.quantity}`)
+      // Note: Stock was already deducted during order creation
+      // We don't deduct stock again here to avoid double-deduction
+
+      // Build invoice text with all items
+      let invoiceText = `🎉 *NEW ${firstOrder.type.toUpperCase()}*\n\n`
+      
+      let totalAmount = 0
+      for (const order of orderList) {
+        const product = Product.getById(order.product_id)
+        invoiceText += `📦 *Product:* ${product.name} - ${product.color}\n`
+        invoiceText += `👕 *Size:* ${order.size}\n`
+        invoiceText += `💰 *Price:* $${product.price.toFixed(2)}\n`
+        invoiceText += `🔢 *Quantity:* ${order.quantity}\n`
+        invoiceText += `💵 *Subtotal:* $${order.total_amount.toFixed(2)}\n\n`
+        totalAmount += order.total_amount
       }
 
-      const product = Product.getById(order.product_id)
-      const invoiceText = `
-🎉 *NEW ${order.type.toUpperCase()}*
-
-📦 *Product:* ${product.name} - ${product.color}
-👕 *Size:* ${order.size}
-💰 *Price:* $${product.price.toFixed(2)}
-🔢 *Quantity:* ${order.quantity}
-💵 *Total:* $${order.total_amount.toFixed(2)}
-
-👤 *Customer:*
-Name: ${order.customer_name}
-Email: ${order.customer_email}
-Phone: ${order.customer_phone}
-${order.customer_address ? `Address: ${order.customer_address}` : ''}
-
-🆔 *Order ID:* ${order.order_id}
-✅ *Status:* PAID
-      `.trim()
+      invoiceText += `💵 *TOTAL:* $${totalAmount.toFixed(2)}\n\n`
+      invoiceText += `👤 *Customer:*\n`
+      invoiceText += `Name: ${firstOrder.customer_name}\n`
+      invoiceText += `Email: ${firstOrder.customer_email}\n`
+      invoiceText += `Phone: ${firstOrder.customer_phone}\n`
+      if (firstOrder.customer_address) {
+        invoiceText += `Address: ${firstOrder.customer_address}\n`
+      }
+      invoiceText += `\n🆔 *Order ID:* ${firstOrder.order_id}\n`
+      invoiceText += `✅ *Status:* PAID`
 
       await sendToTelegram(invoiceText)
       console.log('✅ Invoice sent to Telegram')
@@ -67,10 +74,14 @@ router.get('/status/:orderId', (req, res) => {
     if (!order) {
       return res.status(404).json({ ok: false, error: 'Order not found' })
     }
+    
+    // Handle both single and array results
+    const firstOrder = Array.isArray(order) ? order[0] : order
+    
     res.json({ 
       ok: true, 
-      paid: order.payment_status === 'paid',
-      status: order.status 
+      paid: firstOrder.payment_status === 'paid',
+      status: firstOrder.status 
     })
   } catch (error) {
     res.status(500).json({ ok: false, error: error.message })
@@ -87,50 +98,58 @@ router.post('/manual-confirm', async (req, res) => {
   }
 
   try {
-    const order = Order.getByOrderId(orderId)
+    // Get all order items with this orderId (multi-item support)
+    const orderResult = Order.getByOrderId(orderId)
     
-    if (!order) {
+    if (!orderResult) {
       return res.status(404).json({ ok: false, error: 'Order not found' })
     }
 
-    if (order.payment_status === 'paid') {
+    // Handle both single order and array of orders
+    const orderList = Array.isArray(orderResult) ? orderResult : [orderResult]
+    const firstOrder = orderList[0]
+
+    if (firstOrder.payment_status === 'paid') {
       return res.json({ ok: true, message: 'Already paid' })
     }
 
     Order.updatePaymentStatus(orderId, 'paid', orderId)
+    Order.updateStatus(orderId, 'confirmed')
     
-    const success = Product.updateStock(order.product_id, order.size, order.quantity)
-    if (success) {
-      Order.updateStatus(orderId, 'confirmed')
-      console.log(`✅ Stock updated: Size ${order.size} decreased by ${order.quantity}`)
+    // Note: Stock was already deducted during order creation
+    // We don't deduct stock again here to avoid double-deduction
+
+    // Build invoice text with all items
+    let invoiceText = `🎉 *NEW ${firstOrder.type.toUpperCase()}*\n\n`
+    
+    let totalAmount = 0
+    for (const order of orderList) {
+      const product = Product.getById(order.product_id)
+      invoiceText += `📦 *Product:* ${product.name} - ${product.color}\n`
+      invoiceText += `👕 *Size:* ${order.size}\n`
+      invoiceText += `💰 *Price:* $${product.price.toFixed(2)}\n`
+      invoiceText += `🔢 *Quantity:* ${order.quantity}\n`
+      invoiceText += `💵 *Subtotal:* $${order.total_amount.toFixed(2)}\n\n`
+      totalAmount += order.total_amount
     }
 
-    const product = Product.getById(order.product_id)
-    const invoiceText = `
-🎉 *NEW ${order.type.toUpperCase()}*
-
-📦 *Product:* ${product.name} - ${product.color}
-👕 *Size:* ${order.size}
-💰 *Price:* $${product.price.toFixed(2)}
-🔢 *Quantity:* ${order.quantity}
-💵 *Total:* $${order.total_amount.toFixed(2)}
-
-👤 *Customer:*
-Name: ${order.customer_name}
-Email: ${order.customer_email}
-Phone: ${order.customer_phone}
-${order.customer_address ? `Address: ${order.customer_address}` : ''}
-
-🆔 *Order ID:* ${order.order_id}
-✅ *Status:* PAID (TEST MODE)
-    `.trim()
+    invoiceText += `💵 *TOTAL:* $${totalAmount.toFixed(2)}\n\n`
+    invoiceText += `👤 *Customer:*\n`
+    invoiceText += `Name: ${firstOrder.customer_name}\n`
+    invoiceText += `Email: ${firstOrder.customer_email}\n`
+    invoiceText += `Phone: ${firstOrder.customer_phone}\n`
+    if (firstOrder.customer_address) {
+      invoiceText += `Address: ${firstOrder.customer_address}\n`
+    }
+    invoiceText += `\n🆔 *Order ID:* ${firstOrder.order_id}\n`
+    invoiceText += `✅ *Status:* PAID (TEST MODE)`
 
     await sendToTelegram(invoiceText)
     console.log('✅ Invoice sent to Telegram\n')
     
     res.json({ ok: true })
   } catch (error) {
-    console.error('❌ Failed to confirm payment\n')
+    console.error('❌ Failed to confirm payment:', error)
     res.status(500).json({ ok: false, error: error.message })
   }
 })

@@ -1,6 +1,22 @@
+import { memo } from 'react'
 import { formatDateTime, formatMoney } from '../utils/format'
 
-export function CheckoutModal({
+const InvoicePreview = memo(({ collection, mode, invoiceText }) => (
+  <aside className="modal__right" aria-label="Invoice preview">
+    <div className="invoice">
+      <div className="invoice__head">
+        <div className="invoice__title">Invoice preview</div>
+        <div className="invoice__chip">{mode === 'preorder' ? 'Pre-order' : 'Order'}</div>
+      </div>
+      <pre className="invoice__body">{invoiceText}</pre>
+      <div className="invoice__foot">{collection.telegramStatusNote}</div>
+    </div>
+  </aside>
+))
+
+InvoicePreview.displayName = 'InvoicePreview'
+
+function CheckoutModalContent({
   collection,
   product,
   mode,
@@ -151,19 +167,12 @@ export function CheckoutModal({
             </form>
           </div>
 
-          <aside className="modal__right" aria-label="Invoice preview">
-            <div className="invoice">
-              <div className="invoice__head">
-                <div className="invoice__title">Invoice preview</div>
-                <div className="invoice__chip">{mode === 'preorder' ? 'Pre-order' : 'Order'}</div>
-              </div>
-              <pre className="invoice__body">{invoiceText}</pre>
-              <div className="invoice__foot">{collection.telegramStatusNote}</div>
-            </div>
-          </aside>
+          <InvoicePreview collection={collection} mode={mode} invoiceText={invoiceText} />
         </div>
       </div>
     </div>
   )
 }
+
+export const CheckoutModal = memo(CheckoutModalContent)
 

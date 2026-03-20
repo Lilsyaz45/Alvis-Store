@@ -95,7 +95,88 @@ db.exec(`
   CREATE INDEX IF NOT EXISTS idx_product_sizes_product_id ON product_sizes(product_id);
   CREATE INDEX IF NOT EXISTS idx_stock_history_product_id ON stock_history(product_id);
   CREATE INDEX IF NOT EXISTS idx_admin_audit_log_admin_id ON admin_audit_log(admin_id);
+
+  CREATE TABLE IF NOT EXISTS customers (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    email TEXT UNIQUE NOT NULL,
+    password_hash TEXT NOT NULL,
+    name TEXT NOT NULL,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    last_login DATETIME,
+    failed_login_attempts INTEGER DEFAULT 0,
+    locked_until DATETIME,
+    is_active BOOLEAN DEFAULT 1
+  );
+
+  CREATE INDEX IF NOT EXISTS idx_customers_email ON customers(email);
+
+  CREATE TABLE IF NOT EXISTS invoices (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    order_id INTEGER NOT NULL UNIQUE,
+    invoice_number TEXT UNIQUE NOT NULL,
+    generated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    pdf_path TEXT,
+    FOREIGN KEY (order_id) REFERENCES orders(id)
+  );
+
+  CREATE INDEX IF NOT EXISTS idx_invoices_order_id ON invoices(order_id);
+
+  CREATE TABLE IF NOT EXISTS order_status (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    order_id INTEGER NOT NULL,
+    status TEXT NOT NULL,
+    changed_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    notes TEXT,
+    FOREIGN KEY (order_id) REFERENCES orders(id)
+  );
+
+  CREATE INDEX IF NOT EXISTS idx_order_status_order_id ON order_status(order_id);
+
+  CREATE TABLE IF NOT EXISTS auth_events (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    customer_id INTEGER,
+    event_type TEXT NOT NULL,
+    email TEXT,
+    ip_address TEXT,
+    user_agent TEXT,
+    success BOOLEAN,
+    details TEXT,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (customer_id) REFERENCES customers(id)
+  );
+
+  CREATE INDEX IF NOT EXISTS idx_auth_events_customer_id ON auth_events(customer_id);
+  CREATE INDEX IF NOT EXISTS idx_auth_events_created_at ON auth_events(created_at);
+
+  CREATE TABLE IF NOT EXISTS password_reset_tokens (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    customer_id INTEGER NOT NULL,
+    token TEXT UNIQUE NOT NULL,
+    expires_at DATETIME NOT NULL,
+    used_at DATETIME,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (customer_id) REFERENCES customers(id)
+  );
+
+  CREATE INDEX IF NOT EXISTS idx_password_reset_tokens_token ON password_reset_tokens(token);
 `)
+
+// Handle migration: Add customer_id column to orders table if it doesn't exist
+try {
+  const tableInfo = db.prepare("PRAGMA table_info(orders)").all()
+  const hasCustomerId = tableInfo.some(col => col.name === 'customer_id')
+  
+  if (!hasCustomerId) {
+    db.exec(`
+      ALTER TABLE orders ADD COLUMN customer_id INTEGER;
+      CREATE INDEX IF NOT EXISTS idx_orders_customer_id ON orders(customer_id);
+    `)
+    console.log('✅ Added customer_id column to orders table')
+  }
+} catch (error) {
+  console.error('⚠️  Could not add customer_id to orders:', error.message)
+}
 
 console.log('✅ Database initialized')
 

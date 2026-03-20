@@ -3,20 +3,32 @@ import './App.css'
 import { COLLECTION } from './data/collection'
 import { useCheckout } from './hooks/useCheckout'
 import { useToast } from './hooks/useToast'
+import { useCart } from './hooks/useCart'
+import { useCustomer } from './customer/CustomerContext'
 import { buildInvoiceText } from './utils/invoice'
 import { NavBar } from './components/NavBar'
 import { HeroProductWindow } from './components/HeroProductWindow'
 import { CollectionGrid } from './components/CollectionGrid'
-import { HowItWorks } from './components/HowItWorks'
 import { Footer } from './components/Footer'
 import { Toast } from './components/Toast'
 import { CheckoutModal } from './components/CheckoutModal'
 import { PaymentModal } from './components/PaymentModal'
+import { InvoiceModal } from './components/InvoiceModal'
+import { AddToCartModal } from './components/AddToCartModal'
+import { Cart } from './components/Cart'
+import { LoginModal } from './customer/LoginModal'
+import { RegisterModal } from './customer/RegisterModal'
 
 function App() {
   const [products, setProducts] = useState(COLLECTION.products)
   const featuredProduct = products[0]
   const { toast, setToast } = useToast()
+  const { cart, addToCart, getTotalItems, getTotalPrice, removeFromCart, updateQuantity, clearCart } = useCart()
+  const { customer, isAuthenticated, login } = useCustomer()
+  const [showCart, setShowCart] = useState(false)
+  const [showLoginModal, setShowLoginModal] = useState(false)
+  const [showRegisterModal, setShowRegisterModal] = useState(false)
+  const [addToCartProduct, setAddToCartProduct] = useState(null)
   const [paymentState, setPaymentState] = useState({
     show: false,
     orderId: null,
@@ -27,6 +39,10 @@ function App() {
     accountNumber: '',
     invoiceText: '',
   })
+  const [showInvoice, setShowInvoice] = useState(false)
+
+  // Calculate cart count - this will update when cart changes
+  const cartCount = getTotalItems()
 
   // Fetch products with real-time stock
   useEffect(() => {
@@ -197,11 +213,13 @@ function App() {
 
       sessionStorage.removeItem('pendingOrderId')
       
-      setPaymentState({ show: false, orderId: null, amount: 0, currency: 'USD', qrCode: null, invoiceText: '' })
+      // Show invoice modal instead of closing immediately
+      setShowInvoice(true)
+      setPaymentState(prev => ({ ...prev, show: false }))
       
       setToast({
         type: 'success',
-        message: 'Payment confirmed! Invoice sent to Telegram.',
+        message: 'Payment confirmed! Invoice ready.',
       })
     } catch (error) {
       setToast({
@@ -220,7 +238,12 @@ function App() {
   return (
     <>
       <div className="page">
-        <NavBar brandName={COLLECTION.brandName} dropName={COLLECTION.dropName} />
+        <NavBar 
+          brandName={COLLECTION.brandName} 
+          dropName={COLLECTION.dropName}
+          cartCount={cartCount}
+          onCartClick={() => setShowCart(true)}
+        />
 
         <main>
           <HeroProductWindow
@@ -228,7 +251,16 @@ function App() {
             featuredProduct={featuredProduct}
             onCheckout={openCheckout}
           />
-          <CollectionGrid collection={{ ...COLLECTION, products }} onCheckout={openCheckout} />
+          <CollectionGrid 
+            collection={{ ...COLLECTION, products }} 
+            onCheckout={openCheckout}
+            onAddToCart={(productId) => {
+              const product = products.find(p => p.id === productId)
+              if (product) {
+                setAddToCartProduct(product)
+              }
+            }}
+          />
           {/* <HowItWorks /> */}
         </main>
 
@@ -244,6 +276,123 @@ function App() {
             qrCode={paymentState.qrCode}
             onConfirmPayment={onConfirmPayment}
             onCancel={onCancelPayment}
+          />
+        )}
+
+        {showInvoice && (
+          <InvoiceModal
+            orderId={paymentState.orderId}
+            invoiceText={paymentState.invoiceText}
+            onClose={() => {
+              setShowInvoice(false)
+              setPaymentState({ show: false, orderId: null, amount: 0, currency: 'USD', qrCode: null, invoiceText: '' })
+            }}
+          />
+        )}
+
+        {showCart && (
+          <Cart
+            key={cart.length} // Force re-render when cart length changes
+            cart={cart}
+            removeFromCart={removeFromCart}
+            updateQuantity={updateQuantity}
+            getTotalPrice={getTotalPrice}
+            onCheckout={async () => {
+              // Check if customer is authenticated
+              if (!isAuthenticated) {
+                setShowCart(false)
+                setShowLoginModal(true)
+                setToast({ type: 'info', message: 'Please log in to complete your purchase' })
+                return
+              }
+
+              // Cart validation already happened in Cart component
+              // Now create order with all items
+              
+              try {
+                const response = await fetch('http://localhost:4000/api/orders', {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({
+                    items: cart.map(item => ({
+                      productId: item.dbId,
+                      size: item.size,
+                      quantity: item.quantity
+                    })),
+                    customerName: customer.name,
+                    customerEmail: customer.email,
+                    customerPhone: customer.phone || '',
+                    customerAddress: customer.address || '',
+                    type: 'order'
+                  })
+                })
+
+                const data = await response.json()
+
+                if (!response.ok) {
+                  // Handle stock validation errors specifically
+                  if (data.error === 'insufficient_stock' && data.details) {
+                    const errorMsg = data.details
+                      .map(d => `${d.error}`)
+                      .join(', ')
+                    throw new Error(`Stock error: ${errorMsg}`)
+                  }
+                  throw new Error(data.error || 'Failed to create order')
+                }
+
+                sessionStorage.setItem('pendingOrderId', data.orderId)
+
+                // Clear cart after successful order
+                clearCart()
+                setShowCart(false)
+
+                setPaymentState({
+                  show: true,
+                  orderId: data.orderId,
+                  amount: data.amount,
+                  currency: COLLECTION.currency,
+                  qrCode: data.qrImage,
+                  invoiceText: invoiceText,
+                })
+
+                setToast({
+                  type: 'success',
+                  message: 'Order created! Proceed to payment.'
+                })
+              } catch (error) {
+                console.error('❌ Error:', error)
+                setShowCart(true) // Keep cart open on error
+                setToast({
+                  type: 'error',
+                  message: error.message || 'Could not create order. Please try again.'
+                })
+              }
+            }}
+            onClose={() => setShowCart(false)}
+          />
+        )}
+
+        {addToCartProduct && (
+          <AddToCartModal
+            product={addToCartProduct}
+            onAddToCart={(size, quantity) => {
+              let errorOccurred = false
+              const success = addToCart(
+                addToCartProduct, 
+                size, 
+                quantity,
+                (error) => {
+                  errorOccurred = true
+                  setToast({ type: 'error', message: error })
+                }
+              )
+              
+              if (success && !errorOccurred) {
+                setToast({ type: 'success', message: `${addToCartProduct.name} added to cart` })
+                setAddToCartProduct(null)
+              }
+            }}
+            onClose={() => setAddToCartProduct(null)}
           />
         )}
 
@@ -265,6 +414,38 @@ function App() {
             setToast({ type: 'success', message: 'Invoice copied. Ready for Telegram.' })
           }}
         />
+
+        {showLoginModal && (
+          <LoginModal
+            onClose={() => setShowLoginModal(false)}
+            onSuccess={(token) => {
+              login(token)
+              setShowLoginModal(false)
+              setShowCart(true)
+              setToast({ type: 'success', message: 'Logged in successfully!' })
+            }}
+            onSwitchToRegister={() => {
+              setShowLoginModal(false)
+              setShowRegisterModal(true)
+            }}
+          />
+        )}
+
+        {showRegisterModal && (
+          <RegisterModal
+            onClose={() => setShowRegisterModal(false)}
+            onSuccess={(token) => {
+              login(token)
+              setShowRegisterModal(false)
+              setShowCart(true)
+              setToast({ type: 'success', message: 'Account created successfully!' })
+            }}
+            onSwitchToLogin={() => {
+              setShowRegisterModal(false)
+              setShowLoginModal(true)
+            }}
+          />
+        )}
       </div>
     </>
   )

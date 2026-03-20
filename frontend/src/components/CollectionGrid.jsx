@@ -1,6 +1,6 @@
 import { formatMoney } from '../utils/format'
 
-export function CollectionGrid({ collection, onCheckout }) {
+export function CollectionGrid({ collection, onCheckout, onAddToCart }) {
   return (
     <section className="collection">
       <div className="collection__header">
@@ -15,10 +15,15 @@ export function CollectionGrid({ collection, onCheckout }) {
             <div
               key={product.id}
               className="product-card"
-              onClick={() => inStock && onCheckout(product.id)}
-              style={{ opacity: inStock ? 1 : 0.6, cursor: inStock ? 'pointer' : 'not-allowed' }}
+              style={{ opacity: inStock ? 1 : 0.6 }}
             >
-              <img src={product.imageSrc} alt={product.name} className="product-card__image" />
+              <img 
+                src={product.imageSrc} 
+                alt={product.name} 
+                className="product-card__image"
+                onClick={() => inStock && onCheckout(product.id)}
+                style={{ cursor: inStock ? 'pointer' : 'not-allowed' }}
+              />
               <div className="product-card__info">
                 <div className="product-card__name">{product.name}</div>
                 <div className="product-card__color">{product.color}</div>
@@ -33,6 +38,24 @@ export function CollectionGrid({ collection, onCheckout }) {
                 {inStock && (
                   <div className="product-card__stock">
                     {product.stock} left
+                  </div>
+                )}
+                {inStock && (
+                  <div className="product-card__actions">
+                    <button 
+                      className="btn btn--ghost btn--small"
+                      onClick={() => onAddToCart(product.id)}
+                      title="Add to cart"
+                    >
+                      Add to Cart
+                    </button>
+                    <button 
+                      className="btn btn--primary btn--small"
+                      onClick={() => onCheckout(product.id)}
+                      title="Buy now"
+                    >
+                      Buy Now
+                    </button>
                   </div>
                 )}
               </div>

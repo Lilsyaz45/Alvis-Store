@@ -1,4 +1,5 @@
 import express from 'express'
+import db from '../config/database.js'
 import { Order } from '../models/Order.js'
 import { Product } from '../models/Product.js'
 import { generateQR } from '../services/payway.js'
@@ -6,35 +7,106 @@ import { validate, schemas } from '../middleware/validation.js'
 
 const router = express.Router()
 
+/**
+ * POST /api/orders
+ * Creates an order with one or more items
+ * Supports both single-item (legacy) and multi-item checkout
+ * Uses database transaction to ensure atomicity
+ */
 router.post('/', validate(schemas.createOrder), async (req, res) => {
-  const { productId, size, quantity, customerName, customerEmail, customerPhone, customerAddress, type } = req.body
+  const { productId, size, quantity, items, customerName, customerEmail, customerPhone, customerAddress, type } = req.body
 
   try {
-    const product = Product.getById(productId)
-    if (!product) {
-      return res.status(404).json({ ok: false, error: 'Product not found' })
+    // Support both single-item (legacy) and multi-item formats
+    const orderItems = items || (productId ? [{ productId, size, quantity }] : [])
+
+    if (!orderItems || orderItems.length === 0) {
+      return res.status(400).json({ ok: false, error: 'No items provided' })
     }
 
-    if (!Product.checkStock(productId, size, quantity)) {
-      return res.status(400).json({ ok: false, error: `Insufficient stock for size ${size}` })
+    // Validate all items exist and have sufficient stock
+    const validationErrors = []
+    let totalAmount = 0
+
+    for (const item of orderItems) {
+      const { productId: pId, size: pSize, quantity: pQty } = item
+
+      const product = Product.getById(pId)
+      if (!product) {
+        validationErrors.push({
+          productId: pId,
+          error: 'Product not found'
+        })
+        continue
+      }
+
+      if (!Product.checkStock(pId, pSize, pQty)) {
+        validationErrors.push({
+          productId: pId,
+          size: pSize,
+          requestedQuantity: pQty,
+          error: `Insufficient stock for size ${pSize}`
+        })
+        continue
+      }
+
+      totalAmount += product.price * pQty
     }
 
-    const totalAmount = product.price * quantity
+    if (validationErrors.length > 0) {
+      return res.status(400).json({
+        ok: false,
+        error: 'insufficient_stock',
+        details: validationErrors
+      })
+    }
+
+    // Create order with transaction to ensure atomicity
     const orderId = `ALVIS-${Date.now()}`
+    let orderDbId = null
 
-    const orderDbId = Order.create({
-      orderId,
-      productId,
-      size,
-      quantity,
-      totalAmount,
-      customerName,
-      customerEmail,
-      customerPhone,
-      customerAddress,
-      type
+    const createOrderTransaction = db.transaction(() => {
+      // Create order records for each item
+      for (const item of orderItems) {
+        const { productId: pId, size: pSize, quantity: pQty } = item
+        const product = Product.getById(pId)
+        const itemTotal = product.price * pQty
+
+        orderDbId = Order.create({
+          orderId,
+          productId: pId,
+          size: pSize,
+          quantity: pQty,
+          totalAmount: itemTotal,
+          customerName,
+          customerEmail,
+          customerPhone,
+          customerAddress,
+          type
+        })
+
+        // Deduct stock
+        const success = Product.updateStock(pId, pSize, pQty)
+        if (!success) {
+          throw new Error(`Failed to deduct stock for product ${pId} size ${pSize}`)
+        }
+      }
+
+      return orderDbId
     })
 
+    try {
+      createOrderTransaction()
+    } catch (error) {
+      console.error('❌ Transaction failed:', error)
+      return res.status(500).json({
+        ok: false,
+        error: 'order_creation_failed',
+        message: error.message
+      })
+    }
+
+    // Generate QR code for payment
     const qrData = await generateQR({
       orderId,
       amount: totalAmount,
@@ -49,7 +121,8 @@ router.post('/', validate(schemas.createOrder), async (req, res) => {
       orderId,
       qrImage: qrData.qrImage,
       qrString: qrData.qrString,
-      amount: totalAmount
+      amount: totalAmount,
+      itemCount: orderItems.length
     })
   } catch (error) {
     console.error('❌ Order creation failed:', error)

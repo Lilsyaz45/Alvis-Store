@@ -29,7 +29,15 @@ export class Order {
   }
 
   static getByOrderId(orderId) {
-    return db.prepare('SELECT * FROM orders WHERE order_id = ?').get(orderId)
+    // Returns all order items with this orderId (supports multi-item orders)
+    const orders = db.prepare('SELECT * FROM orders WHERE order_id = ?').all(orderId)
+    // Return single object if only one item, otherwise return array
+    return orders.length === 1 ? orders[0] : orders
+  }
+
+  static getAllByOrderId(orderId) {
+    // Always returns array of all order items with this orderId
+    return db.prepare('SELECT * FROM orders WHERE order_id = ?').all(orderId)
   }
 
   static updatePaymentStatus(orderId, status, tranId = null) {
