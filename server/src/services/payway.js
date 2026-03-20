@@ -7,6 +7,7 @@ dotenv.config()
 const PAYWAY_MERCHANT_ID = process.env.PAYWAY_MERCHANT_ID
 const PAYWAY_API_KEY = process.env.PAYWAY_API_KEY
 const PAYWAY_ENV = process.env.PAYWAY_ENV || 'sandbox'
+const PAYWAY_TEST_MODE = process.env.PAYWAY_TEST_MODE === 'true' // Enable mock QR for testing
 const PAYWAY_API_URL = PAYWAY_ENV === 'production' 
   ? 'https://checkout.payway.com.kh/api/payment-gateway/v1/payments/generate-qr'
   : 'https://checkout-sandbox.payway.com.kh/api/payment-gateway/v1/payments/generate-qr'
@@ -60,6 +61,16 @@ export async function generateQR(orderData) {
 }
 
 export async function generateQRWithErrorHandling(orderData) {
+  // Test mode: return mock QR code for development
+  if (PAYWAY_TEST_MODE) {
+    console.log('🧪 TEST MODE: Returning mock QR code')
+    return {
+      qrImage: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
+      qrString: `MOCK_QR_${orderData.orderId}`,
+      tranId: orderData.orderId
+    }
+  }
+
   try {
     return await generateQR(orderData)
   } catch (error) {

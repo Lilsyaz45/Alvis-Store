@@ -4,6 +4,8 @@ import { COLLECTION } from './data/collection'
 import { useCheckout } from './hooks/useCheckout'
 import { useToast } from './hooks/useToast'
 import { buildInvoiceText } from './utils/invoice'
+import { useAuth } from './contexts/AuthContext'
+import { useCart } from './contexts/CartContext'
 import { NavBar } from './components/NavBar'
 import { HeroProductWindow } from './components/HeroProductWindow'
 import { CollectionGrid } from './components/CollectionGrid'
@@ -12,11 +14,31 @@ import { Toast } from './components/Toast'
 import { CheckoutModal } from './components/CheckoutModal'
 import { PaymentModal } from './components/PaymentModal'
 import { InvoiceModal } from './components/InvoiceModal'
+import { LoginModal } from './components/auth/LoginModal'
+import { RegisterModal } from './components/auth/RegisterModal'
+import { AddToCartModal } from './components/AddToCartModal'
+import { Cart } from './components/Cart'
+import { CartCheckoutModal } from './components/CartCheckoutModal'
 
 function App() {
   const [products, setProducts] = useState(COLLECTION.products)
   const featuredProduct = products[0]
   const { toast, setToast } = useToast()
+  const { customer, login, logout } = useAuth()
+  const { cart, getTotalItems, clearCart } = useCart()
+  
+  const [authModal, setAuthModal] = useState({
+    show: false,
+    mode: 'login', // 'login' or 'register'
+  })
+  
+  const [cartModal, setCartModal] = useState({
+    show: false,
+    mode: 'view', // 'view' or 'checkout'
+  })
+
+  const [addToCartProduct, setAddToCartProduct] = useState(null)
+  
   const [paymentState, setPaymentState] = useState({
     show: false,
     orderId: null,
@@ -220,12 +242,115 @@ function App() {
     setPaymentState({ show: false, orderId: null, amount: 0, currency: 'USD', qrCode: null, invoiceText: '' })
   }
 
+  const handleLoginClick = () => {
+    setAuthModal({ show: true, mode: 'login' })
+  }
+
+  const handleRegisterClick = () => {
+    setAuthModal({ show: true, mode: 'register' })
+  }
+
+  const handleAuthSuccess = (token) => {
+    login(token)
+    setAuthModal({ show: false, mode: 'login' })
+    setToast({ type: 'success', message: 'Welcome! You are now logged in.' })
+  }
+
+  const handleLogout = () => {
+    logout()
+    setToast({ type: 'success', message: 'You have been logged out.' })
+  }
+
+  const handleSwitchToLogin = () => {
+    setAuthModal({ show: true, mode: 'login' })
+  }
+
+  const handleSwitchToRegister = () => {
+    setAuthModal({ show: true, mode: 'register' })
+  }
+
+  const handleAddToCart = (productId) => {
+    const product = products.find(p => p.id === productId)
+    if (product) {
+      setAddToCartProduct(product)
+    }
+  }
+
+  const handleCartClick = () => {
+    setCartModal({ show: true, mode: 'view' })
+  }
+
+  const handleProceedToCheckout = () => {
+    if (!customer) {
+      setCartModal({ show: false, mode: 'view' })
+      setAuthModal({ show: true, mode: 'login' })
+      setToast({ type: 'info', message: 'Please log in to checkout' })
+      return
+    }
+    setCartModal({ show: true, mode: 'checkout' })
+  }
+
+  const handleConfirmOrder = async (orderData) => {
+    try {
+      const response = await fetch('http://localhost:4000/api/orders', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          items: orderData.items.map(item => ({
+            productId: item.dbId || (COLLECTION.products.findIndex(p => p.id === item.id) + 1),
+            size: item.size,
+            quantity: item.quantity,
+          })),
+          customerName: orderData.customerName,
+          customerEmail: orderData.customerEmail,
+          customerPhone: orderData.customerPhone,
+          customerAddress: orderData.customerAddress,
+          type: 'order',
+        }),
+      })
+
+      if (!response.ok) {
+        const error = await response.json()
+        throw new Error(error.error || 'Failed to create order')
+      }
+
+      const data = await response.json()
+
+      sessionStorage.setItem('pendingOrderId', data.orderId)
+
+      setCartModal({ show: false, mode: 'view' })
+      clearCart()
+      
+      setPaymentState({
+        show: true,
+        orderId: data.orderId,
+        amount: data.amount,
+        currency: COLLECTION.currency,
+        qrCode: data.qrImage,
+        invoiceText: '',
+      })
+
+      setToast({ type: 'success', message: 'Order created! Proceed to payment.' })
+    } catch (error) {
+      console.error('❌ Order Error:', error)
+      setToast({
+        type: 'error',
+        message: error.message || 'Could not create order. Please try again.',
+      })
+    }
+  }
+
   return (
     <>
       <div className="page">
         <NavBar 
           brandName={COLLECTION.brandName} 
           dropName={COLLECTION.dropName}
+          cartCount={getTotalItems()}
+          customer={customer}
+          onLoginClick={handleLoginClick}
+          onLogoutClick={handleLogout}
+          onCartClick={handleCartClick}
         />
 
         <main>
@@ -237,6 +362,7 @@ function App() {
           <CollectionGrid 
             collection={{ ...COLLECTION, products }} 
             onCheckout={openCheckout}
+            onAddToCart={handleAddToCart}
           />
           {/* <HowItWorks /> */}
         </main>
@@ -244,6 +370,43 @@ function App() {
         <Footer brandName={COLLECTION.brandName} />
 
         <Toast toast={toast} />
+
+        {authModal.show && authModal.mode === 'login' && (
+          <LoginModal
+            onClose={() => setAuthModal({ show: false, mode: 'login' })}
+            onSuccess={handleAuthSuccess}
+            onSwitchToRegister={handleSwitchToRegister}
+          />
+        )}
+
+        {authModal.show && authModal.mode === 'register' && (
+          <RegisterModal
+            onClose={() => setAuthModal({ show: false, mode: 'register' })}
+            onSuccess={handleAuthSuccess}
+            onSwitchToLogin={handleSwitchToLogin}
+          />
+        )}
+
+        {addToCartProduct && (
+          <AddToCartModal
+            product={addToCartProduct}
+            onClose={() => setAddToCartProduct(null)}
+          />
+        )}
+
+        {cartModal.show && cartModal.mode === 'view' && (
+          <Cart
+            onClose={() => setCartModal({ show: false, mode: 'view' })}
+            onCheckout={handleProceedToCheckout}
+          />
+        )}
+
+        {cartModal.show && cartModal.mode === 'checkout' && (
+          <CartCheckoutModal
+            onClose={() => setCartModal({ show: false, mode: 'checkout' })}
+            onConfirm={handleConfirmOrder}
+          />
+        )}
 
         {paymentState.show && (
           <PaymentModal
