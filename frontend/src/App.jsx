@@ -56,21 +56,27 @@ function App() {
         const data = await response.json()
         
         if (data.ok && data.products.length > 0) {
-          const updatedProducts = COLLECTION.products.map((p, idx) => {
-            const dbProduct = data.products[idx]
-            if (!dbProduct) return p
-            
+          // Use database products as source of truth, map to frontend format
+          const updatedProducts = data.products.map((dbProduct) => {
             const totalStock = dbProduct.sizes.reduce((sum, s) => sum + s.stock, 0)
-            const sizesWithStock = p.sizes.map(size => {
-              const sizeData = dbProduct.sizes.find(s => s.size === size)
-              return { size, stock: sizeData?.stock || 0 }
-            })
+            const sizesWithStock = dbProduct.sizes.map(s => ({
+              size: s.size,
+              stock: s.stock
+            }))
             
             return { 
-              ...p, 
-              stock: totalStock, 
+              id: dbProduct.id,
               dbId: dbProduct.id,
-              sizesWithStock 
+              name: dbProduct.name,
+              color: dbProduct.color,
+              price: dbProduct.price,
+              image: dbProduct.image,
+              imageSrc: dbProduct.image, // Add imageSrc for CollectionGrid compatibility
+              description: dbProduct.description,
+              stock: totalStock,
+              sizes: dbProduct.sizes.map(s => s.size),
+              sizesWithStock: sizesWithStock,
+              releaseAtISO: new Date().toISOString() // Set as released
             }
           })
           setProducts(updatedProducts)

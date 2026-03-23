@@ -1,117 +1,208 @@
 import { useState, useEffect } from 'react'
 import { adminApi } from '../utils/api'
 
+const cardStyle = {
+  background: '#ffffff',
+  borderRadius: '16px',
+  border: '1px solid rgba(0,0,0,0.06)',
+  boxShadow: '0 2px 12px rgba(0,0,0,0.04)',
+  overflow: 'hidden',
+}
+
+const STATUS_COLORS = {
+  pending: { bg: 'rgba(245,158,11,0.1)', color: '#d97706', dot: '#f59e0b' },
+  confirmed: { bg: 'rgba(99,102,241,0.1)', color: '#4f46e5', dot: '#6366f1' },
+  shipped: { bg: 'rgba(59,130,246,0.1)', color: '#2563eb', dot: '#3b82f6' },
+  delivered: { bg: 'rgba(16,185,129,0.1)', color: '#059669', dot: '#10b981' },
+  cancelled: { bg: 'rgba(239,68,68,0.1)', color: '#dc2626', dot: '#ef4444' },
+  completed: { bg: 'rgba(16,185,129,0.1)', color: '#059669', dot: '#10b981' },
+  paid: { bg: 'rgba(16,185,129,0.1)', color: '#059669', dot: '#10b981' },
+  unpaid: { bg: 'rgba(245,158,11,0.1)', color: '#d97706', dot: '#f59e0b' },
+}
+
+function StatusBadge({ status }) {
+  const s = STATUS_COLORS[status?.toLowerCase()] || { bg: '#f3f4f6', color: '#6b7280', dot: '#9ca3af' }
+  return (
+    <span style={{
+      display: 'inline-flex', alignItems: 'center', gap: '5px',
+      padding: '3px 10px', borderRadius: '20px',
+      background: s.bg, color: s.color,
+      fontSize: '12px', fontWeight: '600', whiteSpace: 'nowrap',
+    }}>
+      <span style={{ width: '6px', height: '6px', borderRadius: '50%', background: s.dot, flexShrink: 0 }} />
+      {status}
+    </span>
+  )
+}
+
+const STATUSES = ['all', 'pending', 'confirmed', 'shipped', 'delivered', 'cancelled']
+
 export function OrdersPage() {
   const [orders, setOrders] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
   const [filter, setFilter] = useState('all')
+  const [search, setSearch] = useState('')
+  const [updatingId, setUpdatingId] = useState(null)
 
-  useEffect(() => {
-    fetchOrders()
-  }, [filter])
+  useEffect(() => { fetchOrders() }, [filter])
 
   async function fetchOrders() {
     try {
       setLoading(true)
-      const data = await adminApi.orders.list({ status: filter === 'all' ? '' : filter })
+      const data = await adminApi.orders.list({ status: filter === 'all' ? '' : filter, limit: 100 })
       setOrders(data.orders || [])
-    } catch (err) {
-      setError(err.message)
-    } finally {
-      setLoading(false)
-    }
+    } catch (err) { setError(err.message) }
+    finally { setLoading(false) }
   }
 
-  const statuses = ['all', 'pending', 'confirmed', 'shipped', 'delivered', 'cancelled']
+  async function handleStatusUpdate(orderId, newStatus) {
+    try {
+      setUpdatingId(orderId)
+      await adminApi.orders.updateStatus(orderId, newStatus)
+      fetchOrders()
+    } catch (err) { alert('Failed to update status: ' + err.message) }
+    finally { setUpdatingId(null) }
+  }
+
+  const filtered = orders.filter(o =>
+    !search || o.customer_name?.toLowerCase().includes(search.toLowerCase()) ||
+    o.order_id?.toLowerCase().includes(search.toLowerCase()) ||
+    o.customer_email?.toLowerCase().includes(search.toLowerCase())
+  )
 
   return (
-    <div className="space-y-6">
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
       {/* Header */}
-      <div>
-        <h1 className="text-4xl font-bold text-gray-900">Orders</h1>
-        <p className="text-gray-600 mt-2">Manage and track all customer orders</p>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end' }}>
+        <div>
+          <h1 style={{ fontSize: '26px', fontWeight: '800', color: '#111827', margin: 0, letterSpacing: '-0.5px' }}>Orders</h1>
+          <p style={{ color: '#6b7280', fontSize: '14px', margin: '4px 0 0' }}>Manage and track all customer orders</p>
+        </div>
+        <button
+          onClick={() => adminApi.orders.export && window.open('/api/admin/orders/export')}
+          style={{
+            display: 'flex', alignItems: 'center', gap: '6px',
+            padding: '9px 16px', background: '#f9fafb',
+            border: '1px solid #e5e7eb', borderRadius: '10px',
+            fontSize: '13px', fontWeight: '500', color: '#374151',
+            cursor: 'pointer', fontFamily: 'inherit',
+          }}
+        >
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          Export CSV
+        </button>
       </div>
 
-      {/* Filters */}
-      <div className="flex gap-2 overflow-x-auto pb-2">
-        {statuses.map(status => (
-          <button
-            key={status}
-            onClick={() => setFilter(status)}
-            className={`px-4 py-2 rounded-lg font-medium text-sm whitespace-nowrap transition-colors ${
-              filter === status
-                ? 'bg-gray-900 text-white'
-                : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
-            }`}
-          >
-            {status.charAt(0).toUpperCase() + status.slice(1)}
-          </button>
-        ))}
+      {/* Filters + Search */}
+      <div style={{ display: 'flex', gap: '12px', alignItems: 'center', flexWrap: 'wrap' }}>
+        <div style={{ display: 'flex', gap: '6px', background: '#f3f4f6', padding: '4px', borderRadius: '12px' }}>
+          {STATUSES.map(s => (
+            <button key={s} onClick={() => setFilter(s)} style={{
+              padding: '7px 14px', borderRadius: '9px', border: 'none', cursor: 'pointer',
+              fontFamily: 'inherit', fontWeight: '500', fontSize: '13px',
+              transition: 'all 0.15s', whiteSpace: 'nowrap',
+              background: filter === s ? '#ffffff' : 'transparent',
+              color: filter === s ? '#111827' : '#6b7280',
+              boxShadow: filter === s ? '0 1px 4px rgba(0,0,0,0.1)' : 'none',
+            }}>
+              {s.charAt(0).toUpperCase() + s.slice(1)}
+            </button>
+          ))}
+        </div>
+
+        <div style={{ flex: 1, position: 'relative', minWidth: '200px' }}>
+          <svg style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)' }} width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#9ca3af" strokeWidth="2">
+            <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
+          </svg>
+          <input
+            value={search} onChange={e => setSearch(e.target.value)}
+            placeholder="Search by name, email, or order ID..."
+            style={{
+              width: '100%', padding: '9px 14px 9px 36px',
+              background: '#ffffff', border: '1px solid #e5e7eb',
+              borderRadius: '10px', fontSize: '13px',
+              fontFamily: 'inherit', outline: 'none', boxSizing: 'border-box',
+              color: '#111827',
+            }}
+          />
+        </div>
       </div>
 
-      {/* Content */}
+      {/* Table */}
       {loading ? (
-        <div className="flex items-center justify-center h-96">
-          <div className="text-center">
-            <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-gray-900 mx-auto mb-4"></div>
-            <p className="text-gray-600">Loading orders...</p>
-          </div>
+        <div style={{ display: 'flex', justifyContent: 'center', padding: '60px 0', gap: '12px', alignItems: 'center' }}>
+          <div style={{ width: '32px', height: '32px', border: '3px solid #e5e7eb', borderTopColor: '#6366f1', borderRadius: '50%', animation: 'spin 0.8s linear infinite' }} />
+          <style>{`@keyframes spin { to { transform: rotate(360deg); } }`}</style>
         </div>
       ) : error ? (
-        <div className="bg-red-50 border border-red-200 rounded-lg p-6 text-center">
-          <p className="text-red-800 font-medium">Error loading orders</p>
-          <p className="text-red-600 text-sm mt-2">{error}</p>
+        <div style={{ ...cardStyle, padding: '32px', textAlign: 'center' }}>
+          <p style={{ color: '#dc2626', fontWeight: '600' }}>Failed to load orders</p>
+          <p style={{ color: '#6b7280', fontSize: '13px' }}>{error}</p>
         </div>
-      ) : orders.length === 0 ? (
-        <div className="bg-gray-50 border border-gray-200 rounded-lg p-12 text-center">
-          <p className="text-gray-600 text-lg">No orders found</p>
+      ) : filtered.length === 0 ? (
+        <div style={{ ...cardStyle, padding: '60px', textAlign: 'center' }}>
+          <svg style={{ margin: '0 auto 16px', display: 'block', opacity: 0.3 }} width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#6b7280" strokeWidth="1.5">
+            <path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/>
+          </svg>
+          <p style={{ color: '#6b7280', fontWeight: '500' }}>No orders found</p>
         </div>
       ) : (
-        <div className="bg-white rounded-lg border border-gray-200 overflow-hidden">
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="border-b border-gray-200 bg-gray-50">
-                  <th className="text-left py-4 px-6 font-semibold text-gray-700 text-xs uppercase tracking-wider">Order ID</th>
-                  <th className="text-left py-4 px-6 font-semibold text-gray-700 text-xs uppercase tracking-wider">Customer</th>
-                  <th className="text-left py-4 px-6 font-semibold text-gray-700 text-xs uppercase tracking-wider">Product</th>
-                  <th className="text-left py-4 px-6 font-semibold text-gray-700 text-xs uppercase tracking-wider">Amount</th>
-                  <th className="text-left py-4 px-6 font-semibold text-gray-700 text-xs uppercase tracking-wider">Status</th>
-                  <th className="text-left py-4 px-6 font-semibold text-gray-700 text-xs uppercase tracking-wider">Date</th>
-                </tr>
-              </thead>
-              <tbody>
-                {orders.map(order => (
-                  <tr key={order.id} className="border-b border-gray-100 hover:bg-gray-50 transition-colors">
-                    <td className="py-4 px-6 text-gray-900 font-mono text-xs">{order.id}</td>
-                    <td className="py-4 px-6">
-                      <div>
-                        <p className="text-gray-900 font-medium">{order.customer_name}</p>
-                        <p className="text-gray-500 text-xs">{order.customer_email}</p>
-                      </div>
-                    </td>
-                    <td className="py-4 px-6 text-gray-700">{order.product_name}</td>
-                    <td className="py-4 px-6 text-gray-900 font-semibold">${order.total_amount.toFixed(2)}</td>
-                    <td className="py-4 px-6">
-                      <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
-                        order.payment_status === 'completed'
-                          ? 'bg-green-100 text-green-800'
-                          : 'bg-yellow-100 text-yellow-800'
-                      }`}>
-                        {order.payment_status}
-                      </span>
-                    </td>
-                    <td className="py-4 px-6 text-gray-600 text-xs">
-                      {new Date(order.created_at).toLocaleDateString()}
-                    </td>
-                  </tr>
+        <div style={cardStyle}>
+          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px' }}>
+            <thead>
+              <tr style={{ borderBottom: '1px solid #f3f4f6', background: '#fafafa' }}>
+                {['Order ID', 'Customer', 'Product', 'Amount', 'Status', 'Payment', 'Date', 'Action'].map(h => (
+                  <th key={h} style={{ textAlign: 'left', padding: '12px 16px', color: '#6b7280', fontWeight: '600', fontSize: '11px', textTransform: 'uppercase', letterSpacing: '0.5px', whiteSpace: 'nowrap' }}>{h}</th>
                 ))}
-              </tbody>
-            </table>
-          </div>
+              </tr>
+            </thead>
+            <tbody>
+              {filtered.map(order => (
+                <tr key={order.id} style={{ borderBottom: '1px solid #f9fafb', transition: 'background 0.1s' }}
+                  onMouseEnter={e => e.currentTarget.style.background = '#fafafa'}
+                  onMouseLeave={e => e.currentTarget.style.background = 'transparent'}>
+                  <td style={{ padding: '14px 16px', fontFamily: 'monospace', fontSize: '11px', color: '#6366f1', fontWeight: '600' }}>
+                    {order.order_id?.slice(0, 16)}…
+                  </td>
+                  <td style={{ padding: '14px 16px' }}>
+                    <div style={{ fontWeight: '600', color: '#111827' }}>{order.customer_name}</div>
+                    <div style={{ fontSize: '11px', color: '#9ca3af' }}>{order.customer_email}</div>
+                  </td>
+                  <td style={{ padding: '14px 16px', color: '#374151' }}>{order.product_name || '—'}</td>
+                  <td style={{ padding: '14px 16px', fontWeight: '700', color: '#111827' }}>${order.total_amount?.toFixed(2)}</td>
+                  <td style={{ padding: '14px 16px' }}><StatusBadge status={order.status} /></td>
+                  <td style={{ padding: '14px 16px' }}><StatusBadge status={order.payment_status} /></td>
+                  <td style={{ padding: '14px 16px', color: '#9ca3af', fontSize: '12px', whiteSpace: 'nowrap' }}>
+                    {new Date(order.created_at).toLocaleDateString()}
+                  </td>
+                  <td style={{ padding: '14px 16px' }}>
+                    <select
+                      value={order.status}
+                      disabled={updatingId === order.order_id}
+                      onChange={e => handleStatusUpdate(order.order_id, e.target.value)}
+                      style={{
+                        padding: '5px 8px', borderRadius: '8px',
+                        border: '1px solid #e5e7eb', background: '#f9fafb',
+                        fontSize: '12px', color: '#374151',
+                        fontFamily: 'inherit', cursor: 'pointer',
+                      }}
+                    >
+                      {['pending', 'confirmed', 'shipped', 'delivered', 'cancelled'].map(s => (
+                        <option key={s} value={s}>{s.charAt(0).toUpperCase() + s.slice(1)}</option>
+                      ))}
+                    </select>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </div>
       )}
+
+      <p style={{ color: '#9ca3af', fontSize: '12px', textAlign: 'right', margin: 0 }}>
+        Showing {filtered.length} of {orders.length} orders
+      </p>
     </div>
   )
 }

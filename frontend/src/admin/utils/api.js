@@ -48,6 +48,16 @@ export const adminApi = {
       headers: { Authorization: `Bearer ${localStorage.getItem('adminToken')}` }
     })
   },
+  products: {
+    list: () => apiCall('/admin/products'),
+    create: (data) => apiCall('/admin/products', { method: 'POST', body: JSON.stringify(data) }),
+    update: (id, data) => apiCall(`/admin/products/${id}`, { method: 'PATCH', body: JSON.stringify(data) }),
+    delete: (id) => apiCall(`/admin/products/${id}`, { method: 'DELETE' })
+  },
+  customers: {
+    list: () => apiCall('/admin/customers'),
+    get: (id) => apiCall(`/admin/customers/${id}`)
+  },
   stock: {
     list: () => apiCall('/admin/stock'),
     history: (params) => apiCall(`/admin/stock/history?${new URLSearchParams(params)}`),
@@ -58,5 +68,8 @@ export const adminApi = {
   },
   analytics: {
     get: () => apiCall('/admin/analytics')
+  },
+  audit: {
+    list: () => apiCall('/admin/audit-logs')
   }
 }

@@ -119,8 +119,36 @@ export class Product {
     return sizeStock && sizeStock.stock >= quantity
   }
 
-  static getTotalStock(productId) {
-    const result = db.prepare('SELECT SUM(stock) as total FROM product_sizes WHERE product_id = ?').get(productId)
-    return result?.total || 0
+  static update(id, data) {
+    const { name, color, price, image, description } = data
+    const stmt = db.prepare(`
+      UPDATE products 
+      SET name = ?, color = ?, price = ?, image = ?, description = ?, updated_at = CURRENT_TIMESTAMP
+      WHERE id = ?
+    `)
+    return stmt.run(name, color, price, image, description, id)
+  }
+
+  static delete(id) {
+    const transaction = db.transaction(() => {
+      // Delete sizes first
+      db.prepare('DELETE FROM product_sizes WHERE product_id = ?').run(id)
+      // Delete stock history
+      db.prepare('DELETE FROM stock_history WHERE product_id = ?').run(id)
+      // Delete product
+      return db.prepare('DELETE FROM products WHERE id = ?').run(id)
+    })
+    return transaction()
+  }
+
+  static upsertSize(productId, size, stock) {
+    const stmt = db.prepare(`
+      INSERT INTO product_sizes (product_id, size, stock, updated_at)
+      VALUES (?, ?, ?, CURRENT_TIMESTAMP)
+      ON CONFLICT(product_id, size) DO UPDATE SET 
+        stock = excluded.stock,
+        updated_at = CURRENT_TIMESTAMP
+    `)
+    return stmt.run(productId, size, stock)
   }
 }

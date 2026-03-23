@@ -4,6 +4,7 @@ import { Product } from '../models/Product.js'
 import { Admin } from '../models/Admin.js'
 import { authenticateAdmin } from '../middleware/auth.js'
 import { validate, schemas } from '../middleware/validation.js'
+import { auditLog } from '../middleware/audit.js'
 import db from '../config/database.js'
 
 const router = express.Router()
@@ -148,6 +149,117 @@ router.get('/stock', (req, res) => {
   } catch (error) {
     console.error('Get stock error:', error)
     res.status(500).json({ error: 'Failed to fetch stock' })
+  }
+})
+
+// --- Product Catalog Management ---
+
+router.get('/products', (req, res) => {
+  try {
+    const products = Product.getAll()
+    res.json({ products })
+  } catch (error) {
+    res.status(500).json({ error: 'Failed to fetch products' })
+  }
+})
+
+router.post('/products', auditLog('CREATE_PRODUCT', 'products'), (req, res) => {
+  try {
+    const { name, color, price, image, description, sizes } = req.body
+    
+    const productId = Product.create({ name, color, price, image, description })
+    
+    if (sizes && Array.isArray(sizes)) {
+      for (const s of sizes) {
+        Product.upsertSize(productId, s.size, s.stock || 0)
+      }
+    }
+    
+    res.status(201).json({ message: 'Product created', id: productId })
+  } catch (error) {
+    console.error('Create product error:', error)
+    res.status(500).json({ error: 'Failed to create product' })
+  }
+})
+
+router.patch('/products/:id', auditLog('UPDATE_PRODUCT', 'products'), (req, res) => {
+  try {
+    const { id } = req.params
+    const { name, color, price, image, description, sizes } = req.body
+    
+    Product.update(id, { name, color, price, image, description })
+    
+    if (sizes && Array.isArray(sizes)) {
+      for (const s of sizes) {
+        Product.upsertSize(id, s.size, s.stock || 0)
+      }
+    }
+    
+    res.json({ message: 'Product updated', id })
+  } catch (error) {
+    console.error('Update product error:', error)
+    res.status(500).json({ error: 'Failed to update product' })
+  }
+})
+
+router.delete('/products/:id', auditLog('DELETE_PRODUCT', 'products'), (req, res) => {
+  try {
+    const { id } = req.params
+    Product.delete(id)
+    res.json({ message: 'Product deleted', id })
+  } catch (error) {
+    console.error('Delete product error:', error)
+    res.status(500).json({ error: 'Failed to delete product' })
+  }
+})
+
+// --- Customer Directory ---
+
+router.get('/customers', (req, res) => {
+  try {
+    const customers = db.prepare(`
+      SELECT 
+        c.id, c.name, c.email, c.created_at, c.last_login, c.google_id,
+        (SELECT COUNT(*) FROM orders WHERE customer_id = c.id) as order_count,
+        (SELECT COALESCE(SUM(total_amount), 0) FROM orders WHERE customer_id = c.id AND payment_status = 'completed') as total_spent
+      FROM customers c
+      ORDER BY c.created_at DESC
+    `).all()
+    res.json({ customers })
+  } catch (error) {
+    res.status(500).json({ error: 'Failed to fetch customers' })
+  }
+})
+
+router.get('/customers/:id', (req, res) => {
+  try {
+    const { id } = req.params
+    const customer = db.prepare('SELECT id, name, email, google_email, phone, address, created_at, last_login, profile_picture_url FROM customers WHERE id = ?').get(id)
+    
+    if (!customer) return res.status(404).json({ error: 'Customer not found' })
+    
+    const orders = db.prepare(`
+      SELECT o.*, p.name as product_name
+      FROM orders o
+      LEFT JOIN products p ON o.product_id = p.id
+      WHERE o.customer_id = ?
+      ORDER BY o.created_at DESC
+    `).all(id)
+    
+    res.json({ customer, orders })
+  } catch (error) {
+    res.status(500).json({ error: 'Failed to fetch customer details' })
+  }
+})
+
+// --- System Activity & Logs ---
+
+router.get('/audit-logs', (req, res) => {
+  try {
+    const logs = Admin.getAuditLog(150)
+    res.json({ logs })
+  } catch (error) {
+    res.status(500).json({ error: 'Failed to fetch audit logs' })
   }
 })
 

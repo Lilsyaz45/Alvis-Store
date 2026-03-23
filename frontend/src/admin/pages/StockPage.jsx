@@ -1,139 +1,189 @@
 import { useState, useEffect } from 'react'
 import { adminApi } from '../utils/api'
 
+const cardStyle = {
+  background: '#ffffff',
+  borderRadius: '16px',
+  border: '1px solid rgba(0,0,0,0.06)',
+  padding: '24px',
+  boxShadow: '0 2px 12px rgba(0,0,0,0.04)',
+}
+
+function StockBar({ current, max = 30 }) {
+  const pct = Math.min((current / max) * 100, 100)
+  const color = current === 0 ? '#ef4444' : current < 5 ? '#f59e0b' : '#10b981'
+  return (
+    <div style={{ display: 'flex', alignItems: 'center', gap: '10px', width: '100%' }}>
+      <div style={{ flex: 1, height: '6px', background: '#f3f4f6', borderRadius: '99px', overflow: 'hidden' }}>
+        <div style={{ width: `${pct}%`, height: '100%', background: color, borderRadius: '99px', transition: 'width 0.5s ease' }} />
+      </div>
+      <span style={{
+        fontSize: '13px', fontWeight: '700',
+        color: current === 0 ? '#ef4444' : current < 5 ? '#d97706' : '#059669',
+        minWidth: '24px', textAlign: 'right',
+      }}>{current}</span>
+    </div>
+  )
+}
+
 export function StockPage() {
   const [products, setProducts] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
-  const [editingId, setEditingId] = useState(null)
-  const [editValues, setEditValues] = useState({})
+  const [editing, setEditing] = useState(null) // { key, value }
+  const [saving, setSaving] = useState(false)
 
-  useEffect(() => {
-    fetchStock()
-  }, [])
+  useEffect(() => { fetchStock() }, [])
 
   async function fetchStock() {
     try {
       setLoading(true)
       const data = await adminApi.stock.list()
       setProducts(data.products || [])
-    } catch (err) {
-      setError(err.message)
-    } finally {
-      setLoading(false)
-    }
+    } catch (err) { setError(err.message) }
+    finally { setLoading(false) }
   }
 
-  async function handleUpdateStock(productId, size, quantity) {
+  async function handleSave(productId, size, quantity) {
     try {
-      await adminApi.stock.bulk([{ product_id: productId, size, quantity }])
+      setSaving(true)
+      await adminApi.stock.bulk([{ product_id: productId, size, quantity, action: 'set' }])
+      setEditing(null)
       fetchStock()
-      setEditingId(null)
-    } catch (err) {
-      alert('Error updating stock: ' + err.message)
-    }
+    } catch (err) { alert('Error: ' + err.message) }
+    finally { setSaving(false) }
   }
 
-  const getStockColor = (quantity) => {
-    if (quantity === 0) return 'text-red-600'
-    if (quantity < 5) return 'text-orange-600'
-    return 'text-green-600'
-  }
+  if (loading) return (
+    <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '60vh', gap: '12px' }}>
+      <div style={{ width: '32px', height: '32px', border: '3px solid #e5e7eb', borderTopColor: '#6366f1', borderRadius: '50%', animation: 'spin 0.8s linear infinite' }} />
+      <style>{`@keyframes spin { to { transform: rotate(360deg); } }`}</style>
+    </div>
+  )
+
+  if (error) return (
+    <div style={{ ...cardStyle, textAlign: 'center', padding: '40px' }}>
+      <p style={{ color: '#dc2626', fontWeight: '600' }}>Failed to load stock</p>
+    </div>
+  )
+
+  const lowStockCount = products.reduce((n, p) => n + (p.sizes || []).filter(s => s.stock < 5).length, 0)
 
   return (
-    <div className="space-y-6">
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
       {/* Header */}
-      <div>
-        <h1 className="text-4xl font-bold text-gray-900">Stock Management</h1>
-        <p className="text-gray-600 mt-2">Monitor and update inventory levels</p>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', flexWrap: 'wrap', gap: '12px' }}>
+        <div>
+          <h1 style={{ fontSize: '26px', fontWeight: '800', color: '#111827', margin: 0, letterSpacing: '-0.5px' }}>Stock Management</h1>
+          <p style={{ color: '#6b7280', fontSize: '14px', margin: '4px 0 0' }}>Monitor and update inventory levels</p>
+        </div>
+        {lowStockCount > 0 && (
+          <div style={{
+            display: 'flex', alignItems: 'center', gap: '8px',
+            padding: '8px 14px', borderRadius: '10px',
+            background: 'rgba(245,158,11,0.08)', border: '1px solid rgba(245,158,11,0.25)',
+          }}>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#d97706" strokeWidth="2">
+              <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>
+            </svg>
+            <span style={{ color: '#d97706', fontSize: '13px', fontWeight: '600' }}>{lowStockCount} low stock alert{lowStockCount !== 1 ? 's' : ''}</span>
+          </div>
+        )}
       </div>
 
-      {/* Content */}
-      {loading ? (
-        <div className="flex items-center justify-center h-96">
-          <div className="text-center">
-            <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-gray-900 mx-auto mb-4"></div>
-            <p className="text-gray-600">Loading stock...</p>
-          </div>
-        </div>
-      ) : error ? (
-        <div className="bg-red-50 border border-red-200 rounded-lg p-6 text-center">
-          <p className="text-red-800 font-medium">Error loading stock</p>
-          <p className="text-red-600 text-sm mt-2">{error}</p>
-        </div>
-      ) : products.length === 0 ? (
-        <div className="bg-gray-50 border border-gray-200 rounded-lg p-12 text-center">
-          <p className="text-gray-600 text-lg">No products found</p>
-        </div>
-      ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {products.map(product => (
-            <div key={product.id} className="bg-white rounded-lg border border-gray-200 p-6">
-              <div className="mb-6">
-                <h3 className="text-lg font-semibold text-gray-900">{product.name}</h3>
-                <p className="text-sm text-gray-500 mt-1">{product.color}</p>
+      {/* Product grid */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))', gap: '16px' }}>
+        {products.map(product => {
+          const totalStock = (product.sizes || []).reduce((s, sz) => s + (sz.stock || 0), 0)
+          const hasLow = (product.sizes || []).some(s => s.stock < 5)
+          return (
+            <div key={product.id} style={{
+              ...cardStyle,
+              border: hasLow ? '1px solid rgba(245,158,11,0.25)' : '1px solid rgba(0,0,0,0.06)',
+            }}>
+              {/* Product header */}
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '20px' }}>
+                <div>
+                  <h3 style={{ fontWeight: '700', fontSize: '15px', color: '#111827', margin: '0 0 4px' }}>{product.name}</h3>
+                  <span style={{
+                    display: 'inline-block', padding: '2px 8px', borderRadius: '6px',
+                    background: '#f3f4f6', color: '#6b7280', fontSize: '12px', fontWeight: '500',
+                  }}>{product.color}</span>
+                </div>
+                <div style={{ textAlign: 'right' }}>
+                  <div style={{ fontSize: '20px', fontWeight: '800', color: '#111827' }}>{totalStock}</div>
+                  <div style={{ fontSize: '11px', color: '#9ca3af' }}>total units</div>
+                </div>
               </div>
 
-              <div className="space-y-3">
+              {/* Sizes */}
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
                 {['S', 'M', 'L', 'XL'].map(size => {
-                  const stock = product.sizes?.find(s => s.size === size)?.stock || 0
-                  const isEditing = editingId === `${product.id}-${size}`
+                  const stockObj = product.sizes?.find(s => s.size === size)
+                  const stock = stockObj?.stock ?? 0
+                  const key = `${product.id}-${size}`
+                  const isEditing = editing?.key === key
 
                   return (
-                    <div key={size} className="flex items-center justify-between p-3 bg-gray-50 rounded-lg">
-                      <span className="font-medium text-gray-700">Size {size}</span>
+                    <div key={size} style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                      <span style={{
+                        width: '28px', height: '28px', borderRadius: '7px',
+                        background: '#f3f4f6', color: '#374151',
+                        fontSize: '12px', fontWeight: '700', flexShrink: 0,
+                        display: 'flex', alignItems: 'center', justifyContent: 'center',
+                      }}>{size}</span>
+
                       {isEditing ? (
-                        <div className="flex items-center gap-2">
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flex: 1 }}>
                           <input
-                            type="number"
-                            min="0"
-                            value={editValues[`${product.id}-${size}`] || stock}
-                            onChange={(e) => setEditValues({
-                              ...editValues,
-                              [`${product.id}-${size}`]: parseInt(e.target.value) || 0
-                            })}
-                            className="w-16 px-2 py-1 border border-gray-300 rounded bg-white text-gray-900 text-sm"
+                            type="number" min="0"
+                            value={editing.value}
+                            onChange={e => setEditing({ ...editing, value: parseInt(e.target.value) || 0 })}
+                            autoFocus
+                            style={{
+                              width: '64px', padding: '5px 8px',
+                              border: '2px solid #6366f1', borderRadius: '8px',
+                              fontSize: '13px', fontFamily: 'inherit', color: '#111', outline: 'none',
+                            }}
                           />
-                          <button
-                            onClick={() => handleUpdateStock(product.id, size, editValues[`${product.id}-${size}`] || 0)}
-                            className="px-2 py-1 bg-gray-900 text-white rounded text-xs font-medium hover:opacity-90"
-                          >
-                            Save
-                          </button>
-                          <button
-                            onClick={() => setEditingId(null)}
-                            className="px-2 py-1 bg-gray-300 text-gray-900 rounded text-xs font-medium hover:opacity-90"
-                          >
-                            Cancel
-                          </button>
+                          <button onClick={() => handleSave(product.id, size, editing.value)} disabled={saving} style={{
+                            padding: '5px 10px', background: '#6366f1', color: '#fff',
+                            border: 'none', borderRadius: '7px', fontSize: '12px',
+                            fontFamily: 'inherit', fontWeight: '600', cursor: 'pointer',
+                          }}>Save</button>
+                          <button onClick={() => setEditing(null)} style={{
+                            padding: '5px 10px', background: '#f3f4f6', color: '#374151',
+                            border: 'none', borderRadius: '7px', fontSize: '12px',
+                            fontFamily: 'inherit', fontWeight: '500', cursor: 'pointer',
+                          }}>✕</button>
                         </div>
                       ) : (
-                        <button
-                          onClick={() => {
-                            setEditingId(`${product.id}-${size}`)
-                            setEditValues({ [`${product.id}-${size}`]: stock })
-                          }}
-                          className={`font-bold text-sm cursor-pointer hover:opacity-70 transition-opacity ${getStockColor(stock)}`}
-                        >
-                          {stock} units
-                        </button>
+                        <div style={{ flex: 1, display: 'flex', alignItems: 'center', gap: '10px' }}>
+                          <StockBar current={stock} />
+                          {stock < 5 && (
+                            <span style={{ fontSize: '10px', fontWeight: '600', color: stock === 0 ? '#ef4444' : '#d97706', whiteSpace: 'nowrap' }}>
+                              {stock === 0 ? '⚠ OUT' : '⚠ LOW'}
+                            </span>
+                          )}
+                          <button
+                            onClick={() => setEditing({ key, value: stock })}
+                            style={{
+                              padding: '4px 9px', background: 'transparent',
+                              border: '1px solid #e5e7eb', borderRadius: '6px',
+                              fontSize: '11px', color: '#6b7280', cursor: 'pointer',
+                              fontFamily: 'inherit', flexShrink: 0,
+                            }}
+                          >Edit</button>
+                        </div>
                       )}
                     </div>
                   )
                 })}
               </div>
-
-              <div className="mt-4 pt-4 border-t border-gray-200">
-                <p className="text-xs text-gray-500">
-                  Total: <span className="font-bold text-gray-900">
-                    {(product.sizes || []).reduce((sum, s) => sum + (s.stock || 0), 0)} units
-                  </span>
-                </p>
-              </div>
             </div>
-          ))}
-        </div>
-      )}
+          )
+        })}
+      </div>
     </div>
   )
 }
