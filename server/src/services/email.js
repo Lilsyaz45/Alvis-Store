@@ -1,24 +1,22 @@
 import nodemailer from 'nodemailer'
 
-// Initialize email transporter
-const transporter = nodemailer.createTransport({
-  host: process.env.EMAIL_HOST || 'smtp.gmail.com',
-  port: process.env.EMAIL_PORT || 587,
-  secure: process.env.EMAIL_SECURE === 'true',
-  auth: {
-    user: process.env.EMAIL_USER,
-    pass: process.env.EMAIL_PASSWORD,
-  },
-})
+// Lazy transporter: created on first use so env vars are guaranteed to be loaded
+let _transporter = null
 
-// Verify connection
-transporter.verify((error, success) => {
-  if (error) {
-    console.warn('⚠️ Email service not configured:', error.message)
-  } else {
-    console.log('✅ Email service ready')
+function getTransporter() {
+  if (!_transporter) {
+    _transporter = nodemailer.createTransport({
+      host: process.env.EMAIL_HOST || 'smtp.gmail.com',
+      port: parseInt(process.env.EMAIL_PORT || '587'),
+      secure: process.env.EMAIL_SECURE === 'true',
+      auth: {
+        user: process.env.EMAIL_USER,
+        pass: process.env.EMAIL_PASSWORD,
+      },
+    })
   }
-})
+  return _transporter
+}
 
 export async function sendOrderConfirmation(order, product) {
   if (!process.env.EMAIL_USER) {
@@ -104,7 +102,7 @@ export async function sendOrderConfirmation(order, product) {
   `
 
   try {
-    await transporter.sendMail({
+    await getTransporter().sendMail({
       from: process.env.EMAIL_FROM || process.env.EMAIL_USER,
       to: order.customer_email,
       subject: `Order Confirmation - ${order.order_id}`,
@@ -202,7 +200,7 @@ export async function sendPaymentConfirmation(order, product) {
   `
 
   try {
-    await transporter.sendMail({
+    await getTransporter().sendMail({
       from: process.env.EMAIL_FROM || process.env.EMAIL_USER,
       to: order.customer_email,
       subject: `Payment Confirmed - ${order.order_id}`,
@@ -250,7 +248,7 @@ export async function sendAdminNotification(subject, message) {
   `
 
   try {
-    await transporter.sendMail({
+    await getTransporter().sendMail({
       from: process.env.EMAIL_FROM || process.env.EMAIL_USER,
       to: process.env.ADMIN_EMAIL,
       subject,
@@ -258,5 +256,78 @@ export async function sendAdminNotification(subject, message) {
     })
   } catch (error) {
     console.error('❌ Failed to send admin notification:', error.message)
+  }
+}
+
+export async function sendPasswordResetEmail(email, name, resetLink) {
+  if (!process.env.EMAIL_USER) {
+    console.warn('⚠️ Email service not configured, skipping password reset email')
+    console.log(`Password reset link for ${email}: ${resetLink}`)
+    return
+  }
+
+  const html = `
+    <!DOCTYPE html>
+    <html>
+      <head>
+        <style>
+          body { font-family: Arial, sans-serif; color: #333; }
+          .container { max-width: 600px; margin: 0 auto; padding: 20px; }
+          .header { background: #000; color: #fff; padding: 20px; text-align: center; }
+          .content { padding: 20px; border: 1px solid #ddd; border-top: none; }
+          .button { 
+            background: #000; 
+            color: #fff !important; 
+            padding: 12px 24px; 
+            text-decoration: none; 
+            border-radius: 5px; 
+            display: inline-block; 
+            margin: 20px 0;
+            font-weight: bold;
+          }
+          .footer { text-align: center; color: #666; font-size: 12px; margin-top: 20px; }
+          .warning { font-size: 12px; color: #666; font-style: italic; }
+        </style>
+      </head>
+      <body>
+        <div class="container">
+          <div class="header">
+            <h2>Password Reset Request</h2>
+          </div>
+          
+          <div class="content">
+            <p>Hi ${name},</p>
+            
+            <p>We received a request to reset your password. Click the button below to choose a new password:</p>
+            
+            <div style="text-align: center;">
+              <a href="${resetLink}" class="button">Reset Password</a>
+            </div>
+            
+            <p>Or copy and paste this link into your browser:</p>
+            <p style="word-break: break-all; font-size: 14px; color: #0066cc;">${resetLink}</p>
+            
+            <p class="warning">This link will expire in 24 hours. If you did not request a password reset, please ignore this email or contact support if you have concerns.</p>
+          </div>
+
+          <div class="footer">
+            <p>This is an automated email from ${process.env.APP_NAME || 'Our Store'}. Please do not reply directly.</p>
+          </div>
+        </div>
+      </body>
+    </html>
+  `
+
+  try {
+    await getTransporter().sendMail({
+      from: process.env.EMAIL_FROM || process.env.EMAIL_USER,
+      to: email,
+      subject: 'Reset Your Password',
+      html,
+    })
+    console.log(`✅ Password reset email sent to ${email}`)
+  } catch (error) {
+    console.error('❌ Failed to send password reset email:', error.message)
+    throw error
   }
 }

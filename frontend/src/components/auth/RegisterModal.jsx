@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { GoogleLoginButton } from './GoogleLoginButton'
 
 export function RegisterModal({ onClose, onSuccess, onSwitchToLogin }) {
   const [form, setForm] = useState({
@@ -157,6 +158,14 @@ export function RegisterModal({ onClose, onSuccess, onSwitchToLogin }) {
               {apiError}
             </div>
           )}
+
+          <GoogleLoginButton isLogin={false} onSuccess={onSuccess} />
+
+          <div style={{ display: 'flex', alignItems: 'center', margin: '1rem 0', color: '#888' }}>
+            <div style={{ flex: 1, height: '1px', backgroundColor: '#eaeaea' }}></div>
+            <span style={{ padding: '0 1rem', fontSize: '0.875rem' }}>or</span>
+            <div style={{ flex: 1, height: '1px', backgroundColor: '#eaeaea' }}></div>
+          </div>
 
           <form className="form" onSubmit={handleSubmit}>
             <label className="field">

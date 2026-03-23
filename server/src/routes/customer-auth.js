@@ -155,6 +155,79 @@ router.post('/login', validate(loginSchema), async (req, res) => {
 })
 
 /**
+ * POST /api/customer/auth/google
+ * Authenticate customer via Google OAuth
+ */
+router.post('/google', async (req, res) => {
+  try {
+    const { token: googleToken } = req.body
+
+    if (!googleToken) {
+      return res.status(400).json({ ok: false, error: 'Google token is required' })
+    }
+
+    const { verifyGoogleToken, storeOAuthAccount } = await import('../services/google-oauth.js')
+    const payload = await verifyGoogleToken(googleToken)
+
+    if (!payload) {
+      return res.status(401).json({ ok: false, error: 'Invalid Google token' })
+    }
+
+    let customer = db.prepare('SELECT * FROM customers WHERE google_id = ?').get(payload.googleId)
+
+    if (!customer) {
+      // Check if email exists
+      customer = db.prepare('SELECT * FROM customers WHERE email = ?').get(payload.email)
+
+      if (customer) {
+        // Link existing account
+        db.prepare('UPDATE customers SET google_id = ?, google_email = ?, oauth_provider = ? WHERE id = ?').run(payload.googleId, payload.email, 'google', customer.id)
+        
+        if (!customer.profile_picture_url) {
+          db.prepare('UPDATE customers SET profile_picture_url = ? WHERE id = ?').run(payload.picture, customer.id)
+        }
+        
+        storeOAuthAccount(customer.id, 'google', payload.googleId, payload.email)
+      } else {
+        // Auto-create account
+        const crypto = await import('crypto')
+        const randomPassword = await hashPassword(crypto.randomBytes(16).toString('hex'))
+        
+        const result = db.prepare(`
+          INSERT INTO customers (email, password_hash, name, phone, address, google_id, google_email, profile_picture_url, oauth_provider)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+        `).run(payload.email, randomPassword, payload.name, '', '', payload.googleId, payload.email, payload.picture, 'google')
+        
+        const customerId = result.lastInsertRowid
+        customer = db.prepare('SELECT * FROM customers WHERE id = ?').get(customerId)
+        
+        storeOAuthAccount(customerId, 'google', payload.googleId, payload.email)
+      }
+    }
+
+    // Update last login
+    db.prepare('UPDATE customers SET last_login = CURRENT_TIMESTAMP WHERE id = ?').run(customer.id)
+
+    // Generate JWT token
+    const token = generateToken(customer.id, customer.email)
+
+    logAuthEvent(customer.id, 'google_login', {
+      email: customer.email,
+      success: true
+    })
+
+    res.json({
+      ok: true,
+      token,
+      expiresIn: 86400 // 24 hours
+    })
+  } catch (error) {
+    console.error('Google login error:', error)
+    res.status(500).json({ ok: false, error: 'Google login failed' })
+  }
+})
+
+/**
  * POST /api/customer/auth/logout
  * Logout customer (client-side token removal, server-side logging)
  */

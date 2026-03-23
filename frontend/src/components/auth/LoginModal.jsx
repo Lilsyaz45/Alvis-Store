@@ -1,6 +1,7 @@
 import { useState } from 'react'
+import { GoogleLoginButton } from './GoogleLoginButton'
 
-export function LoginModal({ onClose, onSuccess, onSwitchToRegister }) {
+export function LoginModal({ onClose, onSuccess, onSwitchToRegister, onSwitchToForgot }) {
   const [form, setForm] = useState({
     email: '',
     password: '',
@@ -114,6 +115,14 @@ export function LoginModal({ onClose, onSuccess, onSwitchToRegister }) {
             </div>
           )}
 
+          <GoogleLoginButton isLogin={true} onSuccess={onSuccess} />
+
+          <div style={{ display: 'flex', alignItems: 'center', margin: '1rem 0', color: '#888' }}>
+            <div style={{ flex: 1, height: '1px', backgroundColor: '#eaeaea' }}></div>
+            <span style={{ padding: '0 1rem', fontSize: '0.875rem' }}>or</span>
+            <div style={{ flex: 1, height: '1px', backgroundColor: '#eaeaea' }}></div>
+          </div>
+
           <form className="form" onSubmit={handleSubmit}>
             <label className="field">
               <span className="field__label">Email</span>
@@ -164,6 +173,17 @@ export function LoginModal({ onClose, onSuccess, onSwitchToRegister }) {
               />
               <span>Remember me</span>
             </label>
+
+            <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '-0.5rem', marginBottom: '1rem' }}>
+              <button 
+                type="button" 
+                onClick={onSwitchToForgot}
+                disabled={loading}
+                style={{ background: 'none', border: 'none', color: '#666', fontSize: '0.75rem', cursor: 'pointer', textDecoration: 'underline' }}
+              >
+                Forgot Password?
+              </button>
+            </div>
 
             <div className="form__cta">
               <button

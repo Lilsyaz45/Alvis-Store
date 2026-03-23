@@ -13,6 +13,7 @@ import { PaymentModal } from './components/PaymentModal'
 import { InvoiceModal } from './components/InvoiceModal'
 import { LoginModal } from './components/auth/LoginModal'
 import { RegisterModal } from './components/auth/RegisterModal'
+import { ForgotPasswordModal } from './components/auth/ForgotPasswordModal'
 import { AddToCartModal } from './components/AddToCartModal'
 import { Cart } from './components/Cart'
 import { CartCheckoutModal } from './components/CartCheckoutModal'
@@ -25,7 +26,7 @@ function App() {
   
   const [authModal, setAuthModal] = useState({
     show: false,
-    mode: 'login', // 'login' or 'register'
+    mode: 'login', // 'login', 'register', or 'forgot'
   })
   
   const [cartModal, setCartModal] = useState({
@@ -174,6 +175,10 @@ function App() {
     setAuthModal({ show: true, mode: 'register' })
   }
 
+  const handleSwitchToForgot = () => {
+    setAuthModal({ show: true, mode: 'forgot' })
+  }
+
   const handleAddToCart = (productId) => {
     const product = products.find(p => p.id === productId)
     if (product) {
@@ -298,6 +303,7 @@ function App() {
             onClose={() => setAuthModal({ show: false, mode: 'login' })}
             onSuccess={handleAuthSuccess}
             onSwitchToRegister={handleSwitchToRegister}
+            onSwitchToForgot={handleSwitchToForgot}
           />
         )}
 
@@ -305,6 +311,13 @@ function App() {
           <RegisterModal
             onClose={() => setAuthModal({ show: false, mode: 'register' })}
             onSuccess={handleAuthSuccess}
+            onSwitchToLogin={handleSwitchToLogin}
+          />
+        )}
+
+        {authModal.show && authModal.mode === 'forgot' && (
+          <ForgotPasswordModal
+            onClose={() => setAuthModal({ show: false, mode: 'forgot' })}
             onSwitchToLogin={handleSwitchToLogin}
           />
         )}
