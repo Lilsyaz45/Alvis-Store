@@ -1,9 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import './App.css'
 import { COLLECTION } from './data/collection'
-import { useCheckout } from './hooks/useCheckout'
 import { useToast } from './hooks/useToast'
-import { buildInvoiceText } from './utils/invoice'
 import { useAuth } from './contexts/AuthContext'
 import { useCart } from './contexts/CartContext'
 import { NavBar } from './components/NavBar'
@@ -11,7 +9,6 @@ import { HeroProductWindow } from './components/HeroProductWindow'
 import { CollectionGrid } from './components/CollectionGrid'
 import { Footer } from './components/Footer'
 import { Toast } from './components/Toast'
-import { CheckoutModal } from './components/CheckoutModal'
 import { PaymentModal } from './components/PaymentModal'
 import { InvoiceModal } from './components/InvoiceModal'
 import { LoginModal } from './components/auth/LoginModal'
@@ -22,7 +19,6 @@ import { CartCheckoutModal } from './components/CartCheckoutModal'
 
 function App() {
   const [products, setProducts] = useState(COLLECTION.products)
-  const featuredProduct = products[0]
   const { toast, setToast } = useToast()
   const { customer, login, logout } = useAuth()
   const { cart, getTotalItems, clearCart } = useCart()
@@ -107,97 +103,6 @@ function App() {
     
     checkPaymentStatus()
   }, [])
-
-  const {
-    activeProduct,
-    isReleased,
-    mode,
-    setMode,
-    form,
-    setForm,
-    closeBtnRef,
-    openCheckout,
-    closeCheckout,
-    canSubmit,
-  } = useCheckout({ products })
-
-  const invoiceText = useMemo(
-    () =>
-      buildInvoiceText({
-        collection: COLLECTION,
-        product: activeProduct,
-        mode,
-        form,
-      }),
-    [activeProduct, form, mode],
-  )
-
-  const onSubmit = async (e) => {
-    e.preventDefault()
-    if (!activeProduct) return
-    if (!canSubmit) {
-      setToast({ type: 'error', message: 'Please fill name, email, and phone correctly.' })
-      return
-    }
-
-    const qty = Math.max(1, Number(form.quantity) || 1)
-    const isOrder = mode === 'order'
-    const allowed = isOrder ? isReleased : !isReleased
-    if (!allowed) {
-      setToast({
-        type: 'error',
-        message: isOrder
-          ? 'This item is not released yet — use Pre-order.'
-          : 'This drop is already released — use Order.',
-      })
-      return
-    }
-
-    try {
-      const productId = activeProduct.dbId || (COLLECTION.products.findIndex(p => p.id === activeProduct.id) + 1)
-
-      const response = await fetch('http://localhost:4000/api/orders', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          productId,
-          size: form.size,
-          quantity: qty,
-          customerName: form.fullName,
-          customerEmail: form.email,
-          customerPhone: form.phone,
-          customerAddress: form.address,
-          type: mode
-        }),
-      })
-
-      if (!response.ok) {
-        const error = await response.json()
-        throw new Error(error.error || 'Failed to create order')
-      }
-
-      const data = await response.json()
-
-      sessionStorage.setItem('pendingOrderId', data.orderId)
-
-      closeCheckout()
-      setPaymentState({
-        show: true,
-        orderId: data.orderId,
-        amount: data.amount,
-        currency: COLLECTION.currency,
-        qrCode: data.qrImage,
-        invoiceText: invoiceText,
-      })
-
-    } catch (error) {
-      console.error('❌ Error:', error)
-      setToast({
-        type: 'error',
-        message: error.message || 'Could not create order. Please try again.',
-      })
-    }
-  }
 
   const onConfirmPayment = async () => {
     const orderId = sessionStorage.getItem('pendingOrderId')
@@ -316,6 +221,30 @@ function App() {
 
       const data = await response.json()
 
+      // Generate invoice text for cart order
+      const invoiceLines = [
+        `ALVIS STUDIO - ${COLLECTION.dropName}`,
+        `Order #${data.orderId}`,
+        ``,
+        `Customer Information:`,
+        `Name: ${orderData.customerName}`,
+        `Email: ${orderData.customerEmail}`,
+        `Phone: ${orderData.customerPhone}`,
+        `Address: ${orderData.customerAddress}`,
+        ``,
+        `Items:`,
+        ...orderData.items.map(item => 
+          `  • ${item.name} (${item.color}) - Size ${item.size} x${item.quantity} @ $${item.price.toFixed(2)} = $${(item.price * item.quantity).toFixed(2)}`
+        ),
+        ``,
+        `Total: $${data.amount.toFixed(2)} ${COLLECTION.currency}`,
+        ``,
+        `Payment Status: Pending`,
+        `Date: ${new Date().toLocaleString()}`,
+        ``,
+        `Thank you for your order!`,
+      ].join('\n')
+
       sessionStorage.setItem('pendingOrderId', data.orderId)
 
       setCartModal({ show: false, mode: 'view' })
@@ -327,7 +256,7 @@ function App() {
         amount: data.amount,
         currency: COLLECTION.currency,
         qrCode: data.qrImage,
-        invoiceText: '',
+        invoiceText: invoiceLines,
       })
 
       setToast({ type: 'success', message: 'Order created! Proceed to payment.' })
@@ -354,17 +283,10 @@ function App() {
         />
 
         <main>
-          <HeroProductWindow
-            collection={COLLECTION}
-            featuredProduct={featuredProduct}
-            onCheckout={openCheckout}
-          />
           <CollectionGrid 
             collection={{ ...COLLECTION, products }} 
-            onCheckout={openCheckout}
             onAddToCart={handleAddToCart}
           />
-          {/* <HowItWorks /> */}
         </main>
 
         <Footer brandName={COLLECTION.brandName} />
@@ -429,25 +351,6 @@ function App() {
             }}
           />
         )}
-
-        <CheckoutModal
-          collection={COLLECTION}
-          product={activeProduct}
-          mode={mode}
-          setMode={setMode}
-          isReleased={isReleased}
-          form={form}
-          setForm={setForm}
-          canSubmit={canSubmit}
-          closeBtnRef={closeBtnRef}
-          invoiceText={invoiceText}
-          onClose={closeCheckout}
-          onSubmit={onSubmit}
-          onCopyInvoice={async () => {
-            await navigator.clipboard.writeText(invoiceText)
-            setToast({ type: 'success', message: 'Invoice copied. Ready for Telegram.' })
-          }}
-        />
       </div>
     </>
   )
