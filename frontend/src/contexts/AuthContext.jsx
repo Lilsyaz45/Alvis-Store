@@ -1,4 +1,5 @@
 import { createContext, useContext, useState, useEffect } from 'react'
+import { apiUrl } from '../config/api'
 
 const AuthContext = createContext()
 
@@ -18,7 +19,7 @@ export function AuthProvider({ children }) {
 
   const fetchCustomerProfile = async (token) => {
     try {
-      const response = await fetch('http://localhost:4000/api/customers/profile', {
+      const response = await fetch(apiUrl('/api/customers/profile'), {
         headers: {
           Authorization: `Bearer ${token}`,
         },
@@ -53,7 +54,7 @@ export function AuthProvider({ children }) {
       const token = localStorage.getItem('authToken')
       if (token) {
         // Call backend to log the logout event
-        await fetch('http://localhost:4000/api/customer/auth/logout', {
+        await fetch(apiUrl('/api/customer/auth/logout'), {
           method: 'POST',
           headers: { Authorization: `Bearer ${token}` }
         }).catch(() => {})
@@ -75,7 +76,7 @@ export function AuthProvider({ children }) {
     if (!token) return { ok: false, error: 'Not authenticated' }
 
     try {
-      const res = await fetch('http://localhost:4000/api/customers/profile', {
+      const res = await fetch(apiUrl('/api/customers/profile'), {
         method: 'PATCH',
         headers: {
           'Content-Type': 'application/json',
@@ -99,7 +100,7 @@ export function AuthProvider({ children }) {
     if (!token) return { ok: false, error: 'Not authenticated' }
 
     try {
-      const res = await fetch('http://localhost:4000/api/customers/change-password', {
+      const res = await fetch(apiUrl('/api/customers/change-password'), {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -123,7 +124,7 @@ export function AuthProvider({ children }) {
     if (!token) return { ok: false, error: 'Not authenticated' }
 
     try {
-      const res = await fetch('http://localhost:4000/api/customers/link-google', {
+      const res = await fetch(apiUrl('/api/customers/link-google'), {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -148,7 +149,7 @@ export function AuthProvider({ children }) {
     if (!token) return { ok: false, error: 'Not authenticated' }
 
     try {
-      const res = await fetch('http://localhost:4000/api/customers/unlink-google', {
+      const res = await fetch(apiUrl('/api/customers/unlink-google'), {
         method: 'DELETE',
         headers: {
           'Content-Type': 'application/json',

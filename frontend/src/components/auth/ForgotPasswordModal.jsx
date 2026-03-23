@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { apiUrl } from '../../config/api'
 
 export function ForgotPasswordModal({ onClose, onSwitchToLogin }) {
   const [email, setEmail] = useState('')
@@ -18,7 +19,7 @@ export function ForgotPasswordModal({ onClose, onSwitchToLogin }) {
 
     setLoading(true)
     try {
-      const response = await fetch('http://localhost:4000/api/customers/forgot-password', {
+      const response = await fetch(apiUrl('/api/customers/forgot-password'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email })

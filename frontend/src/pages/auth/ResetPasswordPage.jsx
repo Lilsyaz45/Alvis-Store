@@ -3,6 +3,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom'
 import { NavBar } from '../../components/NavBar'
 import { Footer } from '../../components/Footer'
 import { COLLECTION } from '../../data/collection'
+import { apiUrl } from '../../config/api'
 
 export function ResetPasswordPage() {
   const [searchParams] = useSearchParams()
@@ -66,7 +67,7 @@ export function ResetPasswordPage() {
 
     setLoading(true)
     try {
-      const response = await fetch('http://localhost:4000/api/customers/reset-password', {
+      const response = await fetch(apiUrl('/api/customers/reset-password'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

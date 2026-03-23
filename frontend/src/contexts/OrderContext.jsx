@@ -1,5 +1,6 @@
 import { createContext, useContext, useState, useEffect, useCallback } from 'react'
 import { useAuth } from './AuthContext'
+import { apiUrl } from '../config/api'
 
 const OrderContext = createContext()
 
@@ -26,7 +27,7 @@ export function OrderProvider({ children }) {
     setError(null)
 
     try {
-      const response = await fetch('http://localhost:4000/api/customers/orders', {
+      const response = await fetch(apiUrl('/api/customers/orders'), {
         headers: {
           Authorization: `Bearer ${token}`,
         },
@@ -56,7 +57,7 @@ export function OrderProvider({ children }) {
     if (!token) return null
 
     try {
-      const response = await fetch(`http://localhost:4000/api/customers/orders/${orderId}`, {
+      const response = await fetch(apiUrl(`/api/customers/orders/${orderId}`), {
         headers: {
           Authorization: `Bearer ${token}`,
         },

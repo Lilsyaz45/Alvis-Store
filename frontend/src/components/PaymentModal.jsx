@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { apiUrl } from '../config/api'
 
 export function PaymentModal({ 
   orderId,
@@ -16,7 +17,7 @@ export function PaymentModal({
     const checkPaymentStatus = async () => {
       try {
         setChecking(true)
-        const response = await fetch(`http://localhost:4000/api/payment/status/${orderId}`)
+        const response = await fetch(apiUrl(`/api/payment/status/${orderId}`))
         const data = await response.json()
         
         if (data.paid) {

@@ -1,11 +1,11 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
 import './App.css'
 import { COLLECTION } from './data/collection'
 import { useToast } from './hooks/useToast'
 import { useAuth } from './contexts/AuthContext'
 import { useCart } from './contexts/CartContext'
+import { apiUrl } from './config/api'
 import { NavBar } from './components/NavBar'
-import { HeroProductWindow } from './components/HeroProductWindow'
 import { CollectionGrid } from './components/CollectionGrid'
 import { Footer } from './components/Footer'
 import { Toast } from './components/Toast'
@@ -22,7 +22,7 @@ function App() {
   const [products, setProducts] = useState(COLLECTION.products)
   const { toast, setToast } = useToast()
   const { customer, login, logout } = useAuth()
-  const { cart, getTotalItems, clearCart } = useCart()
+  const { getTotalItems, clearCart } = useCart()
   
   const [authModal, setAuthModal] = useState({
     show: false,
@@ -52,7 +52,7 @@ function App() {
   useEffect(() => {
     const fetchProducts = async () => {
       try {
-        const response = await fetch('http://localhost:4000/api/products')
+        const response = await fetch(apiUrl('/api/products'))
         const data = await response.json()
         
         if (data.ok && data.products.length > 0) {
@@ -120,7 +120,7 @@ function App() {
     }
 
     try {
-      const response = await fetch('http://localhost:4000/api/payment/manual-confirm', {
+      const response = await fetch(apiUrl('/api/payment/manual-confirm'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ orderId }),
@@ -208,7 +208,7 @@ function App() {
 
   const handleConfirmOrder = async (orderData) => {
     try {
-      const response = await fetch('http://localhost:4000/api/orders', {
+      const response = await fetch(apiUrl('/api/orders'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

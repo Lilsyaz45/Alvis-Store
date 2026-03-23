@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { GoogleLoginButton } from './GoogleLoginButton'
+import { apiUrl } from '../../config/api'
 
 export function RegisterModal({ onClose, onSuccess, onSwitchToLogin }) {
   const [form, setForm] = useState({
@@ -97,7 +98,7 @@ export function RegisterModal({ onClose, onSuccess, onSwitchToLogin }) {
     setApiError('')
 
     try {
-      const response = await fetch('http://localhost:4000/api/customer/auth/register', {
+      const response = await fetch(apiUrl('/api/customer/auth/register'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

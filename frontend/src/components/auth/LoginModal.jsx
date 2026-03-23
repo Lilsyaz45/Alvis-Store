@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { GoogleLoginButton } from './GoogleLoginButton'
+import { apiUrl } from '../../config/api'
 
 export function LoginModal({ onClose, onSuccess, onSwitchToRegister, onSwitchToForgot }) {
   const [form, setForm] = useState({
@@ -49,7 +50,7 @@ export function LoginModal({ onClose, onSuccess, onSwitchToRegister, onSwitchToF
     setApiError('')
 
     try {
-      const response = await fetch('http://localhost:4000/api/customer/auth/login', {
+      const response = await fetch(apiUrl('/api/customer/auth/login'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
